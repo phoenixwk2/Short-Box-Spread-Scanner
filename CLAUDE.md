@@ -7,7 +7,7 @@ Strict rules so Claude never terminates its own session, subshells, or the edito
 1. Never run broad process-killing commands such as `pkill node`, `killall node`, or unescaped `pkill -f <pattern>`.
 2. Stop servers by their specific port, not by searching process names:
    - macOS/Linux: `lsof -ti :PORT | xargs kill -9`
-   - Windows (PowerShell): `Get-NetTCPConnection -LocalPort PORT | Select-Object -ExpandProperty OwningProcess | Stop-Process -Force`
+   - Windows (PowerShell 5.1): `Get-NetTCPConnection -LocalPort PORT -State Listen | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }` (piping straight into `Stop-Process` fails: it needs `-Id`)
 3. If `pkill -f` is strictly necessary on macOS/Linux, use the regex bracket trick on the pattern's first character (e.g. `pkill -f '[s]erver.js'`) so the command does not match its own shell wrapper.
 4. Put flags before the pattern argument (e.g. `pkill -n -f '[p]attern'`); macOS BSD `pkill` treats trailing flags as search patterns.
 5. Prefer running dev servers as managed background tasks (or via `preview_start`) so they can be stopped cleanly by task/server ID.

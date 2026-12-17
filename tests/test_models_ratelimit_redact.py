@@ -34,6 +34,11 @@ def test_ratelimiter_budget_and_pause():
     assert rl.try_acquire() == 0
 
 
+def test_ratelimiter_zero_budget_refuses_everything():
+    rl = RateLimiter(max_per_min=0, clock=lambda: 0.0)
+    assert rl.try_acquire() == 60.0 and rl.try_acquire() == 60.0
+
+
 @pytest.mark.parametrize("text,gone", [
     ("Authorization: Bearer abcdef1234567890abcdef", "abcdef1234567890abcdef"),
     ("refresh_token=ZZZtopSecretValue99", "ZZZtopSecretValue99"),

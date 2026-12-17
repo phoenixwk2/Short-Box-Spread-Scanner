@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config
+from .benchmarks import FredBenchmarks
 from .errors import NotConfigured, ProviderError
 from .models import ROOTS, RequestError, SnapshotRequest
 from .providers import get_provider
@@ -36,10 +37,11 @@ def _parse_strikes(text: str) -> tuple[float, ...]:
     return tuple(sorted(set(out)))
 
 
-def create_app(provider_factory=None, allowed_origins: list[str] | None = None) -> FastAPI:
+def create_app(provider_factory=None, allowed_origins: list[str] | None = None, benchmarks=None) -> FastAPI:
     app = FastAPI(title="Short Box Spread Scanner backend", docs_url=None, redoc_url=None, openapi_url=None)
     logging.getLogger("backend").addFilter(RedactingFilter())
     holder: dict = {}
+    bench = benchmarks or FredBenchmarks()
 
     def provider():
         if "p" not in holder:                      # built on first use: the app starts without credentials
@@ -65,6 +67,10 @@ def create_app(provider_factory=None, allowed_origins: list[str] | None = None) 
             return provider().status()
         except ProviderError as e:
             return JSONResponse({"ok": False, "detail": redact(e)}, status_code=200)
+
+    @app.get("/api/benchmarks")
+    def benchmarks_route(refresh: bool = Query(False)):
+        return bench.latest(force=refresh)
 
     @app.get("/api/snapshot")
     def snapshot(chain: str = Query("SPXW"), dteMin: int = Query(90), dteMax: int = Query(130),

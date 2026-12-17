@@ -5,11 +5,13 @@ import uvicorn
 
 from . import config
 from .app import create_app
+from .benchmarks import DemoBenchmarks
 from .providers import get_provider
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="serve synthetic quotes; no credentials, no network")
     args = ap.parse_args()
-    app = create_app(provider_factory=(lambda: get_provider("demo")) if args.demo else None)
+    app = create_app(provider_factory=(lambda: get_provider("demo")) if args.demo else None,
+                     benchmarks=DemoBenchmarks() if args.demo else None)
     uvicorn.run(app, host="127.0.0.1", port=config.port(), log_level="info")

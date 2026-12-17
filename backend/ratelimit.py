@@ -23,7 +23,7 @@ class RateLimiter:
             while self._sent and now - self._sent[0] >= 60.0:
                 self._sent.popleft()
             if len(self._sent) >= self.max:
-                return 60.0 - (now - self._sent[0])
+                return 60.0 - (now - self._sent[0]) if self._sent else 60.0     # max 0: nothing is ever allowed
             self._sent.append(now)
             return 0.0
 

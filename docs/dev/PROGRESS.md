@@ -53,5 +53,28 @@ Open questions
 - claude.ai artifact sandboxes probably block calls to 127.0.0.1, so local mode is meant for the page served locally.
   Unverified.
 
+## Phase 3: benchmarks endpoint (done)
+Commit: pending.
+
+Built
+- `backend/benchmarks.py`: `FredBenchmarks` (SOFR, DGS3MO, DGS6MO, DGS1 from FRED's API; fixed host and series;
+  30 min cache; shared rate limiter; per-series failures become warnings) and `DemoBenchmarks` (invented rates).
+- `GET /api/benchmarks?refresh=true`; `--demo` serves the demo rates, so no key or network is needed there.
+- Page: in local mode the benchmarks table, SOFR comparison and Refresh benchmarks button use the backend. The rate
+  source is shown ("from FRED" / "Demo (synthetic data)"). Cached demo rates are never reused as if real.
+- Tests: 84 total (14 new). Mutation check: echoing the exception text (which can hold the key) fails 2 tests.
+
+Fixed
+- `RateLimiter` with a budget of 0 raised IndexError (found by the new tests); it now refuses every request.
+- CLAUDE.md: the Windows "stop by port" command did not work in PowerShell 5.1 (`Stop-Process` needs `-Id`);
+  replaced with a working one.
+
+Deviations
+- `requests` is now a direct dependency (pinned in requirements.txt; it was already installed through schwabdev).
+- FRED's key travels as a query parameter (its only option), so errors never echo URLs or exception text.
+
+Unverified (no live FRED call was made by the assistant)
+- FRED response shape (`observations[].date/value`, `.` for missing) is from FRED's documentation, not a live check.
+
 ## Next
-- Phase 3: IBKR provider (SDK research first).
+- Phase 4: IBKR provider (SDK research first).

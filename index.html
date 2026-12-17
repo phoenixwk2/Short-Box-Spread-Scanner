@@ -612,6 +612,8 @@ async function fredLatest(id) {
   }
 }
 async function loadBenchmarks(force) {
+  if (bm && /^Demo/.test(bm.source || "")) force = true;      // synthetic rates are never reused as if they were real
+  if (prefs.source === "local") return loadBenchmarksLocal(force);
   if (!mcp || bmRunning) return;
   if (!force && bm && Date.now() - bm.fetchedAt < 30 * 60 * 1000) return;
   bmRunning = true; $("#bmBtn").disabled = true; setBm("Reading benchmark rates...");
@@ -635,11 +637,31 @@ async function loadBenchmarks(force) {
     renderBm(); render();
   }
 }
+async function loadBenchmarksLocal(force) {
+  if (bmRunning) return;
+  if (!force && bm && Date.now() - bm.fetchedAt < 30 * 60 * 1000) return;
+  bmRunning = true; $("#bmBtn").disabled = true; setBm("Reading benchmark rates from the local backend...");
+  try {
+    const d = await localGet("/api/benchmarks", force ? { refresh: "true" } : {});
+    const rows = (d.rows || []).filter((r) => r && Number.isFinite(Number(r.value)) && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)))
+      .map((r) => ({ id: String(r.id), label: String(r.label), date: String(r.date), value: Number(r.value) }));
+    if (!rows.length) throw new Error("No benchmark rates returned.");
+    bm = { rows, fetchedAt: d.fetched_at_ms || Date.now(), source: String(d.source || "local backend") };
+    saveBm();
+    const w = (d.warnings || []).length ? " " + d.warnings.join("; ").replace(/\.$/, "") + "." : "";
+    setBm("Updated " + fmtTime(bm.fetchedAt) + " from " + bm.source + "." + w, !!w && rows.length < 4);
+  } catch (e) {
+    setBm(explainLocal(e) + " Or type a SOFR override below.", true);
+  } finally {
+    bmRunning = false; $("#bmBtn").disabled = false;
+    renderBm(); render();
+  }
+}
 function sofrNow() {
   const o = prefs.sofrOverride;
   if (o !== "" && o !== null && Number.isFinite(Number(o))) return { value: Number(o), src: "override" };
   const r = bm && bm.rows.find((x) => x.id === "SOFR");
-  return r ? { value: r.value, src: "FRED", date: r.date } : null;
+  return r ? { value: r.value, src: bm.source || "FRED", date: r.date } : null;
 }
 function sofrCompare() {
   const s = sofrNow();
@@ -668,7 +690,7 @@ function renderBm() {
   let t;
   if (!s) t = "No SOFR value yet.";
   else {
-    const src = s.src === "override" ? "your override" : "FRED";
+    const src = s.src === "override" ? "your override" : s.src;
     if (!prefs.sofrAdj) t = "SOFR used for spreads: " + s.value.toFixed(2) + "% as published (" + src + ").";
     else t = "SOFR used for spreads: " + (c * 100).toFixed(2) + "% on the " + (prefs.basis === "eff" ? "annual" : "simple") + " act/365 basis, from " + s.value.toFixed(2) + "% (" + src + ").";
   }
@@ -742,6 +764,7 @@ async function refreshLocal() {
   running = true; cancelled = false;
   $("#refreshBtn").disabled = true; $("#stopBtn").disabled = false;
   const params = readDataParams();
+  loadBenchmarks(false);
   try {
     if (!params.strikes.length && !params.widths.length) throw new Error("Enter at least one spread width or a list of specific strikes.");
     setStatus("Asking the local backend...");
@@ -1060,8 +1083,8 @@ function applySource() {
     : "Reads quotes through your claude.ai Robinhood Trading connector. Open this page in claude.ai or the Claude app.";
   if (!snap) $("#sub").textContent = local ? "Live SPX and SPXW quotes from your local backend." : "Live SPX and SPXW quotes from your Robinhood Trading connector.";
   $("#refreshBtn").disabled = running || !canFetch();
-  $("#bmBtn").disabled = mcpReady && !mcp;
-  if (local && mcpReady && !mcp) setBm("Benchmark rates come from the claude.ai FRED connector, which this view can't reach. Type a SOFR override below.");
+  $("#bmBtn").disabled = !local && mcpReady && !mcp;
+  if (local) loadBenchmarks(false);
   if (!local && mcpReady && !mcp) setStatus("This view can't reach your connectors, so it can't refresh. Open the page in claude.ai or the Claude app, or choose the local backend as the data source.", "err");
   else if (!snap) setStatus(local ? "No data yet. Tap Refresh from local backend." : "No data yet. Tap Refresh from Robinhood.");
   else setStatus("Showing the last saved refresh from " + fmtTime(snap.refreshedAt) + (snap.source ? " (" + snap.source + ")" : "") + ". Tap Refresh for current quotes.");
