@@ -258,6 +258,15 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
     </table>
     <p class="small bmnote" id="bmNote"></p>
     <p class="small bmnote">Treasury yields are constant-maturity, quoted on an investment basis, from FRED. SOFR is the overnight rate as published.</p>
+    <div class="field">
+      <label for="bmSource">Benchmark source</label>
+      <select id="bmSource">
+        <option value="auto">Same as data source</option>
+        <option value="mcp">FRED through the claude.ai connector</option>
+        <option value="api">FRED through the local backend (API key)</option>
+      </select>
+      <p class="hint" id="bmSourceHint"></p>
+    </div>
     <div class="grid2">
       <div class="field">
         <label for="sofrOverride">SOFR override (%)</label>
@@ -279,7 +288,7 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
 
 <script>
 const SERVER = "Robinhood Trading";
-const DEFAULTS = { source: "claude", backendUrl: "http://127.0.0.1:8780", chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
+const DEFAULTS = { source: "claude", bmSource: "auto", backendUrl: "http://127.0.0.1:8780", chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
   slip: 0.10, minSize: 1, basis: "eff", tickOn: false, tick: 0.1, bench: "", sort: "rate", auto: "0", sofrBand: "", sofrOverride: "", sofrAdj: true };
 const DATA_KEYS = ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes"];
 const MAX_ROWS = 60;
@@ -573,6 +582,7 @@ const BM_SERIES = [
   { id: "DGS1", label: "1-year Treasury" }
 ];
 let bm = null, bmRunning = false, lastHidden = 0;
+let bmGen = 0;                   // bumped when the benchmark source changes: an older in-flight load is then discarded
 try { const t = localStorage.getItem("shortBoxLiveBench"); if (t) bm = JSON.parse(t); } catch (e) {}
 function saveBm() { try { localStorage.setItem("shortBoxLiveBench", JSON.stringify(bm)); } catch (e) {} }
 function fmtDay(d) {
@@ -611,11 +621,16 @@ async function fredLatest(id) {
     }
   }
 }
+function benchMode() {           // "mcp" (FRED MCP in claude.ai) or "api" (FRED API through the local backend)
+  if (prefs.bmSource === "mcp" || prefs.bmSource === "api") return prefs.bmSource;
+  return prefs.source === "local" ? "api" : "mcp";
+}
 async function loadBenchmarks(force) {
   if (bm && /^Demo/.test(bm.source || "")) force = true;      // synthetic rates are never reused as if they were real
-  if (prefs.source === "local") return loadBenchmarksLocal(force);
+  if (benchMode() === "api") return loadBenchmarksLocal(force);
   if (!mcp || bmRunning) return;
   if (!force && bm && Date.now() - bm.fetchedAt < 30 * 60 * 1000) return;
+  const gen = bmGen;
   bmRunning = true; $("#bmBtn").disabled = true; setBm("Reading benchmark rates...");
   const prev = new Map(((bm && bm.rows) || []).map((r) => [r.id, r]));
   const got = new Map();
@@ -626,23 +641,25 @@ async function loadBenchmarks(force) {
     await Promise.all(BM_SERIES.slice(1).map(async (x) => {
       try { got.set(x.id, await fredLatest(x.id)); } catch (e) { if (!firstErr) firstErr = e; }
     }));
+    if (gen !== bmGen) return;
     if (!got.size) throw firstErr || new Error("No benchmark rates returned.");
     const rows = BM_SERIES.map((x) => got.has(x.id) ? Object.assign({ id: x.id, label: x.label }, got.get(x.id)) : prev.get(x.id)).filter(Boolean);
     bm = { rows, fetchedAt: Date.now() }; saveBm();
     setBm(got.size < BM_SERIES.length ? "Some rates could not be read. Showing the last saved values for those." : "Updated " + fmtTime(bm.fetchedAt) + ".");
   } catch (e) {
-    setBm(explainBm(e), true);
+    if (gen === bmGen) setBm(explainBm(e), true);
   } finally {
-    bmRunning = false; $("#bmBtn").disabled = false;
-    renderBm(); render();
+    if (gen === bmGen) { bmRunning = false; $("#bmBtn").disabled = false; renderBm(); render(); }
   }
 }
 async function loadBenchmarksLocal(force) {
   if (bmRunning) return;
   if (!force && bm && Date.now() - bm.fetchedAt < 30 * 60 * 1000) return;
+  const gen = bmGen;
   bmRunning = true; $("#bmBtn").disabled = true; setBm("Reading benchmark rates from the local backend...");
   try {
     const d = await localGet("/api/benchmarks", force ? { refresh: "true" } : {});
+    if (gen !== bmGen) return;
     const rows = (d.rows || []).filter((r) => r && Number.isFinite(Number(r.value)) && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)))
       .map((r) => ({ id: String(r.id), label: String(r.label), date: String(r.date), value: Number(r.value) }));
     if (!rows.length) throw new Error("No benchmark rates returned.");
@@ -651,10 +668,9 @@ async function loadBenchmarksLocal(force) {
     const w = (d.warnings || []).length ? " " + d.warnings.join("; ").replace(/\.$/, "") + "." : "";
     setBm("Updated " + fmtTime(bm.fetchedAt) + " from " + bm.source + "." + w, !!w && rows.length < 4);
   } catch (e) {
-    setBm(explainLocal(e) + " Or type a SOFR override below.", true);
+    if (gen === bmGen) setBm(explainLocal(e) + " Or type a SOFR override below.", true);
   } finally {
-    bmRunning = false; $("#bmBtn").disabled = false;
-    renderBm(); render();
+    if (gen === bmGen) { bmRunning = false; $("#bmBtn").disabled = false; renderBm(); render(); }
   }
 }
 function sofrNow() {
@@ -1023,7 +1039,7 @@ function updateStale() {
 
 /* ---------- controls ---------- */
 function syncInputs() {
-  for (const k of ["source", "backendUrl", "chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
+  for (const k of ["source", "bmSource", "backendUrl", "chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
   $("#slip").value = prefs.slip;
   $("#tickOn").checked = !!prefs.tickOn;
   $("#sofrAdj").checked = !!prefs.sofrAdj;
@@ -1064,7 +1080,8 @@ $("#list").addEventListener("click", async (e) => {
 });
 $("#refreshBtn").addEventListener("click", refresh);
 $("#stopBtn").addEventListener("click", () => { cancelled = true; if (localAbort) localAbort.abort(); setStatus("Stopping after the current request..."); });
-$("#source").addEventListener("change", (e) => { prefs.source = e.target.value; savePrefs(); applySource(); render(); updateStale(); setupAuto(); });
+$("#bmSource").addEventListener("change", (e) => { prefs.bmSource = e.target.value; savePrefs(); bmGen++; bmRunning = false; applySource(); loadBenchmarks(true); });
+$("#source").addEventListener("change", (e) => { prefs.source = e.target.value; savePrefs(); if (prefs.bmSource === "auto") { bmGen++; bmRunning = false; } applySource(); loadBenchmarks(false); render(); updateStale(); setupAuto(); });
 
 function setupAuto() {
   if (timer) { clearInterval(timer); timer = null; }
@@ -1076,15 +1093,20 @@ let mcpReady = false;      // the connector check at startup has finished
 function canFetch() { return prefs.source === "local" || !mcpReady || !!mcp; }
 function applySource() {
   const local = prefs.source === "local";
-  $("#urlField").hidden = !local;
+  const api = benchMode() === "api";
+  $("#urlField").hidden = !(local || api);
   $("#refreshBtn").textContent = local ? "Refresh from local backend" : "Refresh from Robinhood";
   $("#sourceHint").textContent = local
     ? "Reads quotes from a backend running on this computer (python -m backend). Open this page from http://localhost:8080 or http://127.0.0.1:8080."
     : "Reads quotes through your claude.ai Robinhood Trading connector. Open this page in claude.ai or the Claude app.";
   if (!snap) $("#sub").textContent = local ? "Live SPX and SPXW quotes from your local backend." : "Live SPX and SPXW quotes from your Robinhood Trading connector.";
   $("#refreshBtn").disabled = running || !canFetch();
-  $("#bmBtn").disabled = !local && mcpReady && !mcp;
-  if (local) loadBenchmarks(false);
+  $("#bmBtn").disabled = !api && mcpReady && !mcp;
+  $("#bmSourceHint").textContent = api
+    ? "Reads FRED through the local backend. Needs FRED_API_KEY in .env (free key from fred.stlouisfed.org), or --demo."
+    : "Reads FRED through your claude.ai FRED MCP connector. Open this page in claude.ai or the Claude app.";
+  if (api) loadBenchmarks(false);
+  else if (mcpReady && !mcp && !bm) setBm("The FRED connector can't be reached from this view. Choose the local backend as the benchmark source, or type a SOFR override below.", true);
   if (!local && mcpReady && !mcp) setStatus("This view can't reach your connectors, so it can't refresh. Open the page in claude.ai or the Claude app, or choose the local backend as the data source.", "err");
   else if (!snap) setStatus(local ? "No data yet. Tap Refresh from local backend." : "No data yet. Tap Refresh from Robinhood.");
   else setStatus("Showing the last saved refresh from " + fmtTime(snap.refreshedAt) + (snap.source ? " (" + snap.source + ")" : "") + ". Tap Refresh for current quotes.");
@@ -1102,7 +1124,7 @@ setupAuto();
   } catch (e) { mcp = null; }
   mcpReady = true;
   applySource();
-  if (mcp) loadBenchmarks(false);
+  if (mcp && benchMode() === "mcp") loadBenchmarks(false);
 })();
 </script>
 </body>

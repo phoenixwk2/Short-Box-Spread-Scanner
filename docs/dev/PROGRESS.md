@@ -73,6 +73,13 @@ Deviations
 - `requests` is now a direct dependency (pinned in requirements.txt; it was already installed through schwabdev).
 - FRED's key travels as a query parameter (its only option), so errors never echo URLs or exception text.
 
+Follow-up (same phase): independent benchmark source
+- New *Benchmark source* setting: same as data source (default) | FRED MCP | FRED API via backend, so any data
+  source can pair with either feed. The backend address field shows whenever either one needs the backend.
+- Fixed a race found while testing: changing source during an in-flight benchmark load left the old load in charge
+  (`bmGen` now discards superseded loads). Checked six combinations in the browser, including a fast switch and a
+  triple flip-flop. The MCP branches were exercised with a fake connector, not live claude.ai.
+
 Unverified (no live FRED call was made by the assistant)
 - FRED response shape (`observations[].date/value`, `.` for missing) is from FRED's documentation, not a live check.
 

@@ -49,8 +49,11 @@ Copy-Item .env.example .env                          # then add your own Schwab 
 
 Serve the page from your machine (`python -m http.server 8080 --bind 127.0.0.1`), open
 `http://localhost:8080`, set *Data source* to **Local backend**, and refresh. The page only talks to
-`127.0.0.1` / `localhost`. Benchmarks (SOFR, T-bills, 1-year Treasury) come from FRED through the backend when `FRED_API_KEY` is set
-(free key from fred.stlouisfed.org); otherwise type a SOFR override. `--demo` serves invented rates, labelled as such.
+`127.0.0.1` / `localhost`. Benchmarks (SOFR, T-bills, 1-year Treasury) have their own **Benchmark source** setting, independent of the data
+source: the FRED MCP connector in claude.ai, or FRED's API through the backend (needs `FRED_API_KEY`, a free key from
+fred.stlouisfed.org). Any mix works, for example Schwab quotes with the FRED MCP, or Robinhood quotes with the FRED API.
+The default, *Same as data source*, picks the matching one. You can always type a SOFR override instead. `--demo`
+serves invented rates, labelled as such.
 
 It binds to `127.0.0.1`, accepts only the page's own origin, exposes `GET /api/health` and
 `GET /api/snapshot` and `GET /api/benchmarks`, and has no order, account or streaming code. Tokens stay in a file outside the repo and never
