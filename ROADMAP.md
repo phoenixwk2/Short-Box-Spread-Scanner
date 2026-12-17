@@ -8,8 +8,13 @@ Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS
   benchmark source (FRED MCP or FRED API through the backend).
 - Backend (`python -m backend`, 127.0.0.1 only): providers `schwab`, `ibkr`, `demo`; `/api/health`, `/api/snapshot`,
   `/api/benchmarks`.
-- 111 tests, dummy data only. **No live call has ever been made** to Schwab, IBKR or FRED. Everything marked
-  "unverified" in PROGRESS.md is an assumption from documentation.
+- 113 tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
+- Repo is public (MIT). Secret scanning, push protection, private vulnerability reporting, Dependabot alerts and
+  security updates are on.
+- **The broker and rate connections are untested against the real services.** No live call has ever been made to
+  Schwab, IBKR or FRED, and the claude.ai connector paths were only exercised with a fake connector. Everything
+  marked "unverified" in PROGRESS.md is an assumption from documentation. Phase 5 below is where that gets settled;
+  until then treat every live data path as experimental. Only the demo source has been run end to end.
 
 ## Ground rules for every phase
 Read-only forever: no order, account, position or transfer code. Tests use fakes; nothing runs against a live
@@ -40,8 +45,10 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 - ~~Choose and add a `LICENSE`~~ Done: MIT (compatible with Schwabdev MIT and ib_async BSD-2).
 - README pass: ~~quick start per provider~~ done. Screenshots (demo data), the
   privacy summary and a self-hosted font (no third-party requests from the page) are in.
-- CI: restructured into a fast critical tier (every push) and an extended tier (PRs, main, weekly); see below.
-  Still to do: confirm it goes green on GitHub once Actions are available (it has never run there).
+- ~~CI~~ Done: critical tier (every push) and extended tier (PRs, main, weekly), see below. First GitHub run was green
+  on all five jobs, including Python 3.11 and 3.12 and Windows. The weekly schedule has not fired yet.
+- Optional GitHub settings still off: secret-scanning non-provider patterns and validity checks (did not enable via
+  the API; try the web settings), branch protection on `main`, repo description and topics.
 - ~~`SECURITY.md` review for the local API threat model~~ done.
 - Serve `index.html` from the backend as an option, so one command gives a working page without a second server and
   without CORS (open question since phase 1).

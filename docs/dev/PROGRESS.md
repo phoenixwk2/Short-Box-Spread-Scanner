@@ -113,23 +113,38 @@ Unverified (no connection to TWS/Gateway was ever made)
 Open questions
 - Does the owner have an IBKR paper account with OPRA and CBOE index data for a first real run?
 
-## Phase 6 (in progress): release hygiene
+## Phase 6: release hygiene (done, except the optional backend-served page)
 - `LICENSE` (MIT) added, README license section updated.
 - CI reworked (`.github/workflows/ci.yml`): critical tier on every push, extended tier (Python 3.11/3.12, Windows 3.13,
-  `pip check`, full-history privacy scan) on PRs, main and weekly. Parsed as valid YAML locally; **never run on GitHub**
-  (Actions unavailable until the repo is public or usage resets), so the first real run may need fixes.
+  `pip check`, full-history privacy scan) on PRs, main and weekly. First GitHub run (2026-12-17, after the repo
+  went public): all five jobs passed.
 - New `tests/test_readonly_boundary.py` (static scan of `backend/` for order/account/position names; mutation-checked).
   113 tests.
-- Unverified: Python 3.11 and 3.12 compatibility (only 3.13 has been run locally); the minimum is 3.11 per package metadata.
+- Python 3.11 and 3.12 compatibility confirmed by the CI matrix (the minimum is 3.11 per package metadata).
 - README: quick starts for demo, Schwab and IBKR; layout and secrets sections updated. SECURITY.md rewritten for
   the local backend (loopback bind, GET only, allowlists, token handling, known limits).
 - README rebuilt: banner with demo screenshots (`docs/images/`, reviewed in `.privacy-reviewed`), explicit
-  "your private data stays on your machine" section (including the Google Fonts request), step-by-step setup for
+  "your private data stays on your machine" section (the page makes no third-party requests), step-by-step setup for
   demo, Schwab, IBKR and claude.ai, settings table. Screenshots were captured with headless Chrome against `--demo`.
 - Font self-hosted: IBM Plex Sans (OFL 1.1), latin subset, variable weight, base64-embedded in `index.html` so the page
   stays a single file and works as a claude.ai artifact. Verified in headless Chrome: font status `loaded`, the only
   resource requested is the local favicon. Source file and licence kept in `assets/fonts/`.
-- Remaining: optional backend-served page, first green CI run on GitHub.
+- Repo made public. On GitHub: secret scanning, push protection, private vulnerability reporting, Dependabot alerts
+  and security updates enabled. Not enabled: non-provider patterns, validity checks, branch protection, description
+  and topics. Old failed CI runs from before the rework were deleted.
+- Remaining: optional backend-served page; weekly CI schedule not yet observed.
+
+## Live-connection status (read this before trusting any live data)
+Nothing below has been tested against the real service. Only the `demo` source has run end to end.
+
+| Path | Tested with | Not yet tested |
+|---|---|---|
+| Schwab quotes and chains | fakes and invented payloads | any real call; `strikeCount` meaning, `$SPX` field, AM/PM from option root |
+| IBKR via TWS/Gateway | fakes (including a fake `IB` object for connect and read-only flags) | any real connection; option parameters, contract qualification, snapshots at ~90 contracts, delayed data, reconnect |
+| FRED API through the backend | mocked HTTP | any real call; response shape is from documentation |
+| FRED MCP and Robinhood in claude.ai | a fake connector | the real connectors, and whether the artifact sandbox blocks `127.0.0.1` |
+
+Closing this table is Phase 5 in [ROADMAP.md](../../ROADMAP.md) and needs the owner (accounts, subscriptions).
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

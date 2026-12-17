@@ -61,6 +61,13 @@ What does leave your machine, so you know exactly:
   <img src="docs/images/data-dark.png" alt="The Data panel in dark mode" width="46%">
 </p>
 
+## Project status
+The scanner math, the page and the demo source are tested end to end. The **live connections have not yet been tested
+against the real services**: Schwab, Interactive Brokers, FRED and the claude.ai connectors were developed against
+fakes and the services' documentation only, so expect rough edges on first contact. The tracking table is in
+[docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) and the plan to close it is in [ROADMAP.md](ROADMAP.md). Reports from real
+runs are welcome (never paste real account data or tokens).
+
 ## Get started
 
 Pick one way to feed the page data:
