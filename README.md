@@ -43,8 +43,8 @@ What does leave your machine, so you know exactly:
   FRED receives your free FRED key and the public series names, nothing else.
 - In the claude.ai mode, quotes pass through claude.ai and the connectors you enabled there. The local backend mode is the
   one that keeps everything on your computer.
-- The page loads its font (IBM Plex Sans) from Google Fonts, so Google can see your IP address and browser type when the
-  page opens. No quote, setting or credential is part of that request.
+- The page itself makes **no third-party requests**: its font (IBM Plex Sans) is embedded in `index.html`, and there are
+  no analytics, trackers or CDN files.
 
 ## What it does
 - SPX (AM-settled) and SPXW (PM-settled) chains, or both

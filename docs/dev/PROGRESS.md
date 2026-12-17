@@ -126,7 +126,10 @@ Open questions
 - README rebuilt: banner with demo screenshots (`docs/images/`, reviewed in `.privacy-reviewed`), explicit
   "your private data stays on your machine" section (including the Google Fonts request), step-by-step setup for
   demo, Schwab, IBKR and claude.ai, settings table. Screenshots were captured with headless Chrome against `--demo`.
-- Remaining: self-hosting the font (optional), optional backend-served page, first green CI run on GitHub.
+- Font self-hosted: IBM Plex Sans (OFL 1.1), latin subset, variable weight, base64-embedded in `index.html` so the page
+  stays a single file and works as a claude.ai artifact. Verified in headless Chrome: font status `loaded`, the only
+  resource requested is the local favicon. Source file and licence kept in `assets/fonts/`.
+- Remaining: optional backend-served page, first green CI run on GitHub.
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

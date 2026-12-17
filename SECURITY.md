@@ -25,6 +25,9 @@ through your own claude.ai connectors.
 - Quotes are untrusted input: numbers are range-checked, "no value" markers become blanks, crossed markets are
   dropped, and results carry their source and timestamp so stale or delayed data is visible.
 
+- The page makes no third-party requests: its font is embedded, and it has no analytics or CDN files. The only
+  network calls it makes go to the local backend, or to the claude.ai connectors in that mode.
+
 ## Your responsibilities
 - Never commit `.env`, token files, `data/`, API keys, account numbers or exported positions. `.env.example` holds
   placeholders only.

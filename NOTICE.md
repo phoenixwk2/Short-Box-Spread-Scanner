@@ -15,5 +15,10 @@ MIT License. It is a dependency (`requirements.txt`), not copied code.
 IBKR access uses **ib_async** (https://github.com/ib-api-reloaded/ib_async), BSD 2-Clause License. It is a
 dependency (`requirements.txt`), not copied code.
 
+## IBM Plex Sans (SIL Open Font License 1.1)
+The page embeds the latin subset of **IBM Plex Sans** (Copyright 2017 IBM Corp., Reserved Font Name "Plex"),
+obtained from Google Fonts. Licence text: `assets/fonts/OFL.txt`. The font is embedded unmodified apart from
+Google's subsetting.
+
 ## Not affiliated
 This is a personal project. It is not affiliated with, endorsed by or supported by Charles Schwab & Co. or Interactive Brokers.
