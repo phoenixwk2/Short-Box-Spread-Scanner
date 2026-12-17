@@ -32,6 +32,24 @@ artifact) with these connectors enabled:
 
 Opened as a plain local file, the page renders but cannot fetch data.
 
+## Local backend (Schwab, in progress)
+An optional, read-only backend serves the same quotes from a broker API instead of the claude.ai
+connectors. Phase 1 supports **Schwab** through [Schwabdev](https://github.com/tylerebowers/Schwabdev);
+the page does not use it yet.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest                      # dummy data only, no network
+Copy-Item .env.example .env                          # then add your own Schwab app key and secret
+.venv\Scripts\python -m backend.auth.schwab_login   # you run this: browser sign-in, about weekly
+.venv\Scripts\python -m backend                     # http://127.0.0.1:8780/api/snapshot
+```
+
+It binds to `127.0.0.1`, accepts only the page's own origin, exposes `GET /api/health` and
+`GET /api/snapshot`, and has no order, account or streaming code. Tokens stay in a file outside the repo and never
+reach the page. See [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) for status and [NOTICE.md](NOTICE.md) for credits.
+
 ## Usage
 1. Set the expiration window, widths and strike range under **Data**.
 2. Tap **Refresh from Robinhood**.

@@ -33,3 +33,9 @@ node_modules/
 local/
 __pycache__/
 *.pyc
+
+# Python
+.venv/
+.pytest_cache/
+data/
+*.db

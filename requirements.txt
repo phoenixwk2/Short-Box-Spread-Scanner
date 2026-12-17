@@ -1,0 +1,6 @@
+# Exact versions, as tested with ThinkDesk. requests comes in through schwabdev.
+schwabdev==4.0.0         # Schwab OAuth + Trader API client by Tyler Bowers, https://github.com/tylerebowers/Schwabdev (MIT)
+fastapi==0.165.0
+uvicorn==0.55.0
+python-dotenv==1.2.4
+certifi==2026.11.20      # CA trust bundle
