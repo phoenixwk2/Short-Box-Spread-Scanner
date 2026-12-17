@@ -38,8 +38,9 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 
 ## Phase 6: release hygiene (needed before the repo goes public)
 - ~~Choose and add a `LICENSE`~~ Done: MIT (compatible with Schwabdev MIT and ib_async BSD-2).
-- README pass: ~~quick start per provider~~ done. Still to do: screenshots with demo data only, an "affiliation"
-  block (partly in NOTICE.md).
+- README pass: ~~quick start per provider~~ done. Screenshots (demo data) and the
+  privacy summary are in. Remaining: self-host the font (the page loads IBM Plex Sans from Google Fonts, which the
+  README discloses).
 - CI: restructured into a fast critical tier (every push) and an extended tier (PRs, main, weekly); see below.
   Still to do: confirm it goes green on GitHub once Actions are available (it has never run there).
 - ~~`SECURITY.md` review for the local API threat model~~ done.

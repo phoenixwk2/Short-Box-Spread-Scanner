@@ -1,3 +1,7 @@
 # Images someone has looked at and found free of account data: <blob id> <path> <note>.
 # scripts/privacy_guard.py refuses any other image. Add a line only after viewing that exact version
 # (blob id from `git ls-files -s <path>`, or from the guard's finding).
+ef28cb6cd401e7303eda03d90d0a0c72e5ba4024 docs/images/data-light.png demo data only (synthetic quotes), viewed 2026-12-17
+24784c82cb86bb64b1bd8dda606439d403145f2d docs/images/data-dark.png demo data only (synthetic quotes), viewed 2026-12-17
+bc3dc144cf938ebace110b387c5e77c28f43df92 docs/images/results-light.png demo data only (synthetic quotes), viewed 2026-12-17
+1cbd5024aaf08f660e95bd061e67b7c1b0f089ce docs/images/results-dark.png demo data only (synthetic quotes), viewed 2026-12-17

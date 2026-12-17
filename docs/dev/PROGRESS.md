@@ -123,7 +123,10 @@ Open questions
 - Unverified: Python 3.11 and 3.12 compatibility (only 3.13 has been run locally); the minimum is 3.11 per package metadata.
 - README: quick starts for demo, Schwab and IBKR; layout and secrets sections updated. SECURITY.md rewritten for
   the local backend (loopback bind, GET only, allowlists, token handling, known limits).
-- Remaining: screenshots (demo data only), optional backend-served page, first green CI run on GitHub.
+- README rebuilt: banner with demo screenshots (`docs/images/`, reviewed in `.privacy-reviewed`), explicit
+  "your private data stays on your machine" section (including the Google Fonts request), step-by-step setup for
+  demo, Schwab, IBKR and claude.ai, settings table. Screenshots were captured with headless Chrome against `--demo`.
+- Remaining: self-hosting the font (optional), optional backend-served page, first green CI run on GitHub.
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

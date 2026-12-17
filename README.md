@@ -1,102 +1,204 @@
-# Short Box Spread Scanner
+<h1 align="center">Short Box Spread Scanner</h1>
 
-A single-page scanner for **SPX / SPXW short box spreads** used as
-financing. It ranks strike pairs by implied borrowing rate, compares each
-with SOFR and Treasury yields, and builds a ThinkorSwim order string you can
-copy.
+<p align="center">
+  Find the cheapest <b>SPX / SPXW short box spreads</b> for financing. Ranks strike pairs by implied borrowing rate,
+  compares each to SOFR and Treasury yields, and builds a ThinkorSwim order string you can copy.
+</p>
 
-> **Read-only.** The scanner reads quotes and never places orders. Not
-> financial advice; verify every price and the settlement style (AM vs PM)
-> before trading.
+<p align="center">
+  <img src="docs/images/results-light.png" alt="Ranked short box spreads with the best pair expanded: cash received, interest, spread to SOFR, the four legs and a ThinkorSwim order string" width="46%">
+  &nbsp;
+  <img src="docs/images/results-dark.png" alt="The same view in dark mode" width="46%">
+</p>
+<p align="center"><sub>Screenshots use the built-in <code>--demo</code> source: invented quotes and rates, not a real market.</sub></p>
 
-## Features
+<p align="center">
+  <b>Read-only</b> &middot; <b>Your data stays on your machine</b> &middot; MIT licensed
+</p>
+
+> **Read-only.** The scanner reads quotes and never places, changes or cancels orders, and never reads your accounts,
+> balances or positions. Generated order strings are copy-only text. Not financial advice: verify every price and the
+> settlement style (AM vs PM) before trading.
+
+## Your private data stays on your machine
+This is the short version. The detail is in [SECURITY.md](SECURITY.md).
+
+- **No accounts, balances or positions are ever requested.** The code has no call for them, and a test fails if one is
+  added. Schwab access is limited to quotes, option chains and expirations; Interactive Brokers access is limited to the
+  index price, option parameters and option quotes, and connects with account startup fetches turned off.
+- **No server of ours exists.** There is no hosted service, telemetry, analytics or account system. Nothing is sent to
+  the author or to anyone running this project.
+- **Credentials never leave your computer.** Keys live in a git-ignored `.env` on your machine. Schwab sign-in tokens are
+  kept in a file in your home folder, outside the repo, and are never sent to the web page. Interactive Brokers needs no
+  keys at all (you log in to your own TWS or IB Gateway).
+- **The backend only listens to your own computer** (`127.0.0.1`), answers only the page's own address, and only
+  serves quotes. Other websites in your browser cannot read it.
+- **Your settings stay in your browser** (`localStorage`), along with the last quote snapshot. Clear site data on a
+  shared computer.
+- **Nothing private reaches git.** A hook blocks commits and pushes that contain account numbers, emails, balances or
+  unchecked images, and the repo ships placeholders only.
+
+What does leave your machine, so you know exactly:
+- The backend calls **your broker's API** (Schwab or IBKR) for market quotes, and **FRED** (if you enable it) for rates.
+  FRED receives your free FRED key and the public series names, nothing else.
+- In the claude.ai mode, quotes pass through claude.ai and the connectors you enabled there. The local backend mode is the
+  one that keeps everything on your computer.
+- The page loads its font (IBM Plex Sans) from Google Fonts, so Google can see your IP address and browser type when the
+  page opens. No quote, setting or credential is part of that request.
+
+## What it does
 - SPX (AM-settled) and SPXW (PM-settled) chains, or both
-- Filters: days to expiration, strike range, strike multiples, spread
-  widths, specific strikes, minimum leg size
-- Pricing: slippage off mid, optional round-down to tick, annual or simple
-  rate basis
-- Benchmarks: SOFR, 3m / 6m T-bill, 1y Treasury from FRED, with SOFR
-  override, act/360 to act/365 adjustment and an optional "within ± X% of
-  SOFR" band
-- Per-spread refresh, auto-refresh (1 or 5 minutes), light/dark theme
-- Settings and last snapshot persist in `localStorage`
+- Filters: days to expiration, strike range, strike multiples, spread widths, specific strikes, minimum leg size
+- Pricing: slippage off mid, optional round-down to tick, annual or simple rate basis
+- Benchmarks: SOFR, 3m / 6m T-bill and 1y Treasury from FRED, with SOFR override, act/360 to act/365 adjustment and an
+  optional "within ± X% of SOFR" band
+- Per-spread refresh, auto-refresh (1 or 5 minutes), light and dark theme
+- Shows the data source and timestamp with every result, so stale or delayed quotes are visible
 
-## Requirements
-Open `index.html` inside **claude.ai or the Claude app** (for example as an
-artifact) with these connectors enabled:
+<p align="center">
+  <img src="docs/images/data-light.png" alt="The Data panel: data source, backend address, chain, widths, days to expiration, strike range, refresh button" width="46%">
+  &nbsp;
+  <img src="docs/images/data-dark.png" alt="The Data panel in dark mode" width="46%">
+</p>
+
+## Get started
+
+Pick one way to feed the page data:
+
+| | Needs | Best for |
+|---|---|---|
+| **A. Demo** | Python 3.11+ | Trying the page in two minutes, no broker, no network |
+| **B. Schwab** | Python 3.11+, a Schwab developer app (market data) | Live Schwab quotes on your own computer |
+| **C. Interactive Brokers** | Python 3.11+, TWS or IB Gateway, market-data subscriptions | Live IBKR quotes on your own computer |
+| **D. claude.ai** | claude.ai with the Robinhood Trading and FRED connectors | No install; open `index.html` as an artifact |
+
+A, B and C use the local backend. Do the setup below once, then follow your option.
+
+### 1. Set up (once)
+Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/), then:
+
+```powershell
+git clone https://github.com/<your-account>/Short-Box-Spread-Scanner.git
+cd Short-Box-Spread-Scanner
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+`pytest` should end with "passed". It uses dummy data only and makes no network calls. On macOS or Linux use
+`.venv/bin/python` in place of `.venv\Scripts\python`.
+
+Optional but recommended if you plan to commit changes: turn on the privacy hook with
+`git config core.hooksPath .githooks` (see [Privacy guard](#privacy-guard)).
+
+### 2. Run the page
+The page and the backend are two small programs. Start each in its own terminal and leave both running.
+
+Terminal 1, the backend (choose one):
+```powershell
+.venv\Scripts\python -m backend --demo      # option A: synthetic quotes and rates
+.venv\Scripts\python -m backend             # options B and C: uses SBS_PROVIDER from .env
+```
+Terminal 2, the page:
+```powershell
+python -m http.server 8080 --bind 127.0.0.1
+```
+Open **http://localhost:8080**, set **Data source** to **Local backend (Schwab / IBKR)**, and press **Refresh from
+local backend**. The backend address defaults to `http://127.0.0.1:8780`. The page refuses any other kind of address.
+Stop either program with `Ctrl+C`.
+
+If the page says it cannot reach the backend: check that Terminal 1 is still running, that you opened the page at
+`http://localhost:8080` (not by double-clicking the file), and that nothing else uses port 8780 or 8080.
+
+### Option A: demo (no broker)
+Step 2 with `--demo` is all you need. Quotes and rates are invented and labelled "Demo (synthetic data)" on the page.
+Use it to learn the controls and to check the install.
+
+### Option B: Schwab
+1. In the [Schwab developer portal](https://developer.schwab.com/) create an app with the **market data** product only.
+   This project never needs, and you should never enable, trading permissions.
+2. Copy the settings template and edit it:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   In `.env` set `SBS_PROVIDER=schwab`, `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`. The file is git-ignored.
+3. Sign in. You run this yourself, in a terminal; it opens your browser for Schwab's own login page:
+   ```powershell
+   .venv\Scripts\python -m backend.auth.schwab_login
+   ```
+   Schwab's refresh token lasts 7 days, so repeat this about weekly. The backend never opens a browser on its own; when
+   the login is close to expiring it stops and tells you to sign in again.
+4. Start the backend (step 2). Tokens are stored in `~/.schwabdev/tokens.db`, outside the repo.
+
+### Option C: Interactive Brokers
+1. Run **TWS or IB Gateway** on the same computer and log in. Use a **paper** account while you are trying it out.
+2. In *Global Configuration -> API -> Settings*: tick **Enable ActiveX and Socket Clients**, note the socket port, and
+   **leave "Read-Only API" ticked**.
+3. Market data: real-time SPX options need IBKR's OPRA and CBOE index subscriptions. Without them quotes can come back
+   delayed (the page shows a warning) or empty.
+4. Copy the settings template and edit it:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   In `.env` set `SBS_PROVIDER=ibkr` and `IBKR_PORT` to match step 2: Gateway paper `4002` (default), Gateway live
+   `4001`, TWS paper `7497`, TWS live `7496`. There are no keys or account numbers to enter, and the host must stay
+   `127.0.0.1`.
+5. Start the backend (step 2).
+
+Open interest is not available from IBKR snapshots, so that column is blank. The IBKR connection has been tested with
+simulated data only so far; see [ROADMAP.md](ROADMAP.md) for what is still being verified against a real session.
+
+### Option D: inside claude.ai
+Open `index.html` in **claude.ai or the Claude app** (for example as an artifact) with these connectors enabled, leave
+**Data source** on *claude.ai connectors*, and press **Refresh from Robinhood**:
 
 | Connector | Used for |
 |---|---|
 | Robinhood Trading | SPX level, option chains, quotes |
 | FRED MCP | SOFR and Treasury yields |
 
-Opened as a plain local file, the page renders but cannot fetch data.
+Opened as a plain local file the page renders but cannot fetch data.
 
-## Local backend (optional)
-A read-only Python backend serves the same quotes from a broker API instead of the claude.ai connectors. It
-supports **Schwab** ([Schwabdev](https://github.com/tylerebowers/Schwabdev)) and **Interactive Brokers**
-([ib_async](https://github.com/ib-api-reloaded/ib_async)), plus a synthetic `demo` source. Needs Python 3.11 or newer.
-It has no order, account or position code; see [SECURITY.md](SECURITY.md).
+### Benchmark rates (SOFR, T-bills, 1-year Treasury)
+They have their own **Benchmark source** setting, separate from the data source. *Same as data source* is the default.
+- **FRED MCP**: through claude.ai, nothing to set up.
+- **FRED API via backend**: get a free key at [fred.stlouisfed.org](https://fred.stlouisfed.org/) (My Account -> API Keys),
+  put it in `.env` as `FRED_API_KEY`, and restart the backend. `--demo` serves invented rates instead.
+- Or type a **SOFR override** and skip benchmarks entirely.
 
-### Quick start (no broker, about two minutes)
-```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest                    # dummy data only, no network
-.venv\Scripts\python -m backend --demo            # synthetic quotes and rates, labelled as such
-```
-In a second terminal serve the page and open it:
-```powershell
-python -m http.server 8080 --bind 127.0.0.1
-```
-Open `http://localhost:8080`, set *Data source* to **Local backend**, and press refresh. (macOS/Linux: use
-`.venv/bin/python` instead of `.venv\Scripts\python`.)
+Any mix works, for example Schwab quotes with the FRED MCP, or Robinhood quotes with the FRED API.
 
-### Schwab (`SBS_PROVIDER=schwab`)
-1. Register an app in the Schwab developer portal with the **market data** product only. This app never needs
-   trading permission.
-2. `Copy-Item .env.example .env`, then set `SBS_PROVIDER=schwab`, `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`.
-3. Sign in (you run this, in a terminal; about weekly, because Schwab's refresh token lasts 7 days):
-   `.venv\Scripts\python -m backend.auth.schwab_login`
-4. Start the backend: `.venv\Scripts\python -m backend` (http://127.0.0.1:8780).
+### Settings reference (`.env`)
+Only `.env.example` is committed, with empty placeholders.
 
-Tokens are kept in `~/.schwabdev/tokens.db`, outside the repo. The backend refuses calls when the login is close
-to expiring instead of opening a browser.
+| Setting | Meaning | Default |
+|---|---|---|
+| `SBS_PROVIDER` | `schwab`, `ibkr` or `demo` | `schwab` |
+| `SCHWAB_APP_KEY`, `SCHWAB_APP_SECRET` | Your Schwab developer app | none |
+| `SCHWAB_TOKENS_DB` | Where sign-in tokens live (keep outside the repo) | `~/.schwabdev/tokens.db` |
+| `IBKR_HOST`, `IBKR_PORT`, `IBKR_CLIENT_ID` | Where TWS / Gateway listens (loopback only) | `127.0.0.1`, `4002`, `17` |
+| `FRED_API_KEY` | Free FRED key for benchmark rates | none |
+| `SBS_PORT` | Backend port | `8780` |
+| `SBS_ALLOWED_ORIGINS` | Page addresses allowed to call the backend (exact match, no wildcard) | `http://localhost:8080,http://127.0.0.1:8080` |
 
-### Interactive Brokers (`SBS_PROVIDER=ibkr`)
-1. Run **TWS or IB Gateway** on the same machine and log in (use a paper account while trying it out).
-2. In *API -> Settings*: tick *Enable ActiveX and Socket Clients*, note the port, and **leave "Read-Only API" ticked**.
-3. `Copy-Item .env.example .env`, then set `SBS_PROVIDER=ibkr` and `IBKR_PORT` (Gateway paper 4002 (default),
-   Gateway live 4001, TWS paper 7497, TWS live 7496). No keys or account ids are needed.
-4. Start the backend: `.venv\Scripts\python -m backend`.
+## Using the scanner
+1. Set the expiration window, spread widths and strike range under **Data**.
+2. Press **Refresh**.
+3. Tune **Pricing**: slippage, tick rounding, annual or simple rate basis, and the SOFR band.
+4. Expand a card to see the four legs, the natural-side rate, the spread to SOFR, and the ThinkorSwim order. Use the
+   small refresh button on a card to re-quote just that spread, and **Copy** to copy the order text.
 
-The backend connects read-only, requests no account data, and accepts only a loopback host. Real-time SPX options
-need IBKR's OPRA and CBOE index subscriptions; without them quotes may come back delayed (the page shows a warning)
-or empty. Open interest is not available from IBKR snapshots, so it is blank. The IBKR path has only been tested
-with fakes so far (see [ROADMAP.md](ROADMAP.md)).
+How the numbers are computed: [docs/how-it-works.md](docs/how-it-works.md).
 
-### Benchmarks and the page
-Benchmarks (SOFR, T-bills, 1-year Treasury) have their own **Benchmark source** setting, independent of the data
-source: the FRED MCP connector in claude.ai, or FRED's API through the backend (needs `FRED_API_KEY`, a free key from
-fred.stlouisfed.org). Any mix works. The default, *Same as data source*, picks the matching one. You can always
-type a SOFR override instead. `--demo` serves invented rates. The page only talks to `127.0.0.1` / `localhost`.
-
-The backend binds to `127.0.0.1`, accepts only the page's own origin, and exposes `GET /api/health`,
-`GET /api/snapshot` and `GET /api/benchmarks`. Status and commits: [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md);
-credits: [NOTICE.md](NOTICE.md).
-
-## Usage
-1. Set the expiration window, widths and strike range under **Data**.
-2. Tap **Refresh from Robinhood**.
-3. Tune **Pricing** (slippage, tick, rate basis, SOFR band).
-4. Expand a card to see the legs and copy the ThinkorSwim order.
+## API (local backend)
+`GET /api/health`, `GET /api/snapshot` and `GET /api/benchmarks` on `127.0.0.1:8780`. Read-only, no request bodies, no
+order, account or position endpoints. Responses carry the data source and quote timestamp.
 
 ## Project layout
 ```
 index.html          the whole page (HTML, CSS, JS)
 backend/            optional local read-only API: providers (schwab, ibkr, demo), FRED benchmarks
 tests/              backend tests, dummy data only
-docs/               how the math works (how-it-works.md), research and progress notes (dev/)
+docs/               how the math works (how-it-works.md), screenshots, research and progress notes (dev/)
 scripts/            privacy_guard.py: blocks account data from commits and pushes
 .githooks/          pre-commit and pre-push hooks that run the guard
 .env.example        placeholders for the backend; never put real values in git
@@ -104,27 +206,23 @@ ROADMAP.md          plan, CI tiers, testing plan
 SECURITY.md         secrets, data handling and the local API threat model
 ```
 
-## Secrets
-The page itself needs none: inside claude.ai, access comes through connectors. The optional backend uses your own
-Schwab app key and secret and a FRED key, read from a git-ignored `.env`, and IBKR needs no keys at all. Nothing
-shared is ever used. `.gitignore` blocks `.env`, token files, `data/` and exports. See [SECURITY.md](SECURITY.md).
-
 ## Privacy guard
-A git hook scans every commit and push for account data (account numbers,
-emails, balances, unreviewed images). After cloning, enable it once:
+A git hook scans every commit and push for account data (account numbers, emails, balances, unreviewed images). After
+cloning, enable it once:
 
-```
+```powershell
 git config core.hooksPath .githooks
 python scripts/privacy_guard.py --add
 ```
 
-`--add` asks for each private value with hidden input and stores only its
-SHA-256 digest in `local/privacy-guard.txt`, which is git-ignored and stays on
-your machine. CI runs the shape rules only, since it has no private list.
-Never bypass the hooks with `--no-verify`.
+`--add` asks for each private value with hidden input and stores only its SHA-256 digest in `local/privacy-guard.txt`,
+which is git-ignored and stays on your machine. CI runs the shape rules only, since it has no private list. Never
+bypass the hooks with `--no-verify`.
 
-## Docs
-[How it works](docs/how-it-works.md): the trade, rate formulas, data flow.
+## Status and credits
+Status and history: [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) and [ROADMAP.md](ROADMAP.md). Third-party credits:
+[NOTICE.md](NOTICE.md). This is a personal project and is not affiliated with, endorsed by or supported by Charles
+Schwab & Co., Interactive Brokers, Robinhood or Anthropic.
 
 ## License
-[MIT](LICENSE). Third-party credits are in [NOTICE.md](NOTICE.md).
+[MIT](LICENSE).
