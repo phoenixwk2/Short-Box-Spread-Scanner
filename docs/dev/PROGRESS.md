@@ -54,7 +54,7 @@ Open questions
   Unverified.
 
 ## Phase 3: benchmarks endpoint (done)
-Commit: pending.
+Commit: `a29690b`.
 
 Built
 - `backend/benchmarks.py`: `FredBenchmarks` (SOFR, DGS3MO, DGS6MO, DGS1 from FRED's API; fixed host and series;
