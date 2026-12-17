@@ -37,7 +37,7 @@ Fixes found here become small commits with a regression test each, using a **san
 Exit: every item in PROGRESS.md's unverified lists is either confirmed or corrected.
 
 ## Phase 6: release hygiene (needed before the repo goes public)
-- Choose and add a `LICENSE` (ThinkDesk is MIT; Schwabdev MIT and ib_async BSD-2 are compatible with MIT).
+- ~~Choose and add a `LICENSE`~~ Done: MIT (compatible with Schwabdev MIT and ib_async BSD-2).
 - README pass: one quick start per provider, screenshots with demo data only, a plain "not financial advice, not
   affiliated" block, known limits (no open interest from IBKR, Schwab 7-day login).
 - CI: confirm the `tests` job passes on GitHub (it has only run locally); add a privacy-guard step.
@@ -85,7 +85,6 @@ prices); one mutation check per safety property; a live finding is not "fixed" u
 - Scope creep into trading: any request for order placement, even "one click", is out of scope by design.
 
 ## Open decisions for the owner
-- License choice.
 - Whether to add Node (page tests) or a headless-browser harness.
 - Whether the page should be served by the backend.
 - Which extra providers, if any, are worth supporting.

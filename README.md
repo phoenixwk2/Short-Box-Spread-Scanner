@@ -106,4 +106,4 @@ Never bypass the hooks with `--no-verify`.
 [How it works](docs/how-it-works.md): the trade, rate formulas, data flow.
 
 ## License
-None chosen yet. Add a `LICENSE` file before sharing publicly.
+[MIT](LICENSE). Third-party credits are in [NOTICE.md](NOTICE.md).

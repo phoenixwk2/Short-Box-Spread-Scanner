@@ -25,7 +25,7 @@ Unverified against live Schwab (no live calls allowed; check on the first run by
 - One `option_chains` call per expiry is the request budget driver (about 20 calls for a 90-130 day window).
 
 Open questions
-- No `LICENSE` file yet. ThinkDesk is MIT; pick a license before making the repo public.
+- ~~No `LICENSE` file yet.~~ MIT `LICENSE` added after phase 4.
 - Where should the page talk to the backend (separate port with CORS now; or serve `index.html` from the backend later)?
 
 ## Phase 2: page data-source switch (done)
