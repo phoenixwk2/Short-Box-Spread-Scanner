@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Short Box Spread Scanner</title>
+<meta name="claude:search" content="A scanner for SPX and SPXW short box spreads. It pulls live option quotes through the viewer's connectors, ranks strike pairs by implied borrowing rate, compares each with SOFR and Treasury yields, and builds an order string to copy. Shown as a list of expandable spread cards above filter and pricing panels. Also known as a box spread financing calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #EEF1F0;
+  --surface: #FFFFFF;
+  --ink: #13201B;
+  --muted: #5B6B65;
+  --line: #D5DCD9;
+  --accent: #0A6B5B;
+  --accent-soft: #DDEFEA;
+  --on-accent: #FFFFFF;
+  --warn: #9A5B00;
+  --bad: #A8322D;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1412; --surface: #16201C; --ink: #E5EDE9; --muted: #93A59D; --line: #26332E;
+    --accent: #5FD1B8; --accent-soft: #163730; --on-accent: #06201A; --warn: #E3A13B; --bad: #F0837D;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1412; --surface: #16201C; --ink: #E5EDE9; --muted: #93A59D; --line: #26332E;
+  --accent: #5FD1B8; --accent-soft: #163730; --on-accent: #06201A; --warn: #E3A13B; --bad: #F0837D;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0; min-height: 100%;
+  background: var(--bg); color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0 0 6px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0; font-weight: 600; }
+.sub { color: var(--muted); font-size: 13.5px; margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0 0; display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > label, .field > .lbl { font-size: 13px; color: var(--muted); font-weight: 500; }
+.field output { color: var(--ink); font-weight: 600; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+select, input[type="number"], input[type="text"] {
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; width: 100%;
+}
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.seg { display: flex; gap: 6px; }
+.seg button, .btn {
+  font: inherit; min-height: 40px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.seg button { flex: 1; padding: 0 8px; font-size: 13.5px; }
+.seg button[aria-pressed="true"], .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#status { font-size: 13px; color: var(--muted); min-height: 18px; }
+#status.err { color: var(--bad); }
+#status.ok { color: var(--ink); }
+.note { font-size: 13px; color: var(--warn); margin: 0; }
+#insight { margin: 16px 2px 10px; font-size: 13.5px; color: var(--muted); }
+#list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pair { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.pair.best { background: var(--accent-soft); border-color: var(--accent); }
+.pair summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px 14px; align-items: center; }
+.pair summary::-webkit-details-marker { display: none; }
+.strikes { font-size: 19px; font-weight: 600; letter-spacing: -0.005em; }
+.small { font-size: 12.5px; color: var(--muted); }
+.small b { color: var(--ink); font-weight: 600; }
+.rate { text-align: right; }
+.rate .big { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.pair.best .rate .big { color: var(--accent); }
+.detail { padding: 2px 14px 14px; border-top: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 12px 0; }
+.facts div span { display: block; font-size: 12px; color: var(--muted); }
+.facts div strong { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 4px 10px 4px 0; }
+td.num, th.num { white-space: nowrap; }
+.detail table { font-size: 13px; }
+td { padding: 6px 10px 6px 0; border-top: 1px solid var(--line); }
+td.num, th.num { text-align: right; }
+td.num:last-child, th.num:last-child { padding-right: 0; }
+.sell { color: var(--accent); font-weight: 600; }
+.buy { font-weight: 600; }
+.warn { color: var(--warn); }
+.empty { padding: 18px 14px; background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+.tos { display: grid; gap: 6px; margin-top: 14px; }
+.tos .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.tos input { font-size: 13px; }
+.copied { color: var(--accent); min-height: 16px; }
+.bmnote { margin: 0; }
+.legbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 2px; }
+.rmsg { min-height: 18px; margin: 0 0 6px; }
+.iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.iconbtn:disabled { opacity: 0.55; cursor: default; }
+.iconbtn.spin svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .iconbtn.spin svg { animation: none; } }
+.foot { margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Short Box Spread Scanner</h1>
+  <p class="sub" id="sub">Live SPX and SPXW quotes from your Robinhood Trading connector.</p>
+
+  <section class="panel" aria-label="Data settings">
+    <h2>Data</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="chain">Options chain</label>
+        <select id="chain">
+          <option value="SPXW">SPXW (PM-settled)</option>
+          <option value="SPX">SPX (AM-settled)</option>
+          <option value="BOTH">Both</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="widths">Spread widths (points)</label>
+        <input type="text" id="widths" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="25, 50, 100">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="dteMin">Min days to expiration</label>
+        <input type="number" id="dteMin" inputmode="numeric" min="1" step="1">
+      </div>
+      <div class="field">
+        <label for="dteMax">Max days to expiration</label>
+        <input type="number" id="dteMax" inputmode="numeric" min="1" step="1">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="range">Strikes within (points of SPX)</label>
+        <input type="number" id="range" inputmode="numeric" min="25" step="25">
+      </div>
+      <div class="field">
+        <label for="mult">Only strikes divisible by</label>
+        <input type="number" id="mult" inputmode="numeric" min="5" step="5">
+      </div>
+    </div>
+    <div class="field">
+      <label for="strikes">Specific strikes (optional)</label>
+      <input type="text" id="strikes" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="e.g. 7650, 7675, 7700">
+      <p class="hint">When filled, this replaces the strike range and widths: every pair among these strikes is priced.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary" id="refreshBtn">Refresh from Robinhood</button>
+      <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="auto">Auto-refresh</label>
+        <select id="auto">
+          <option value="0">Off</option>
+          <option value="60">Every minute</option>
+          <option value="300">Every 5 minutes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort">
+          <option value="rate">Lowest rate</option>
+          <option value="exp">Expiration</option>
+          <option value="size">Leg size</option>
+        </select>
+      </div>
+    </div>
+    <div id="status" role="status" aria-live="polite">No data yet. Tap Refresh from Robinhood.</div>
+    <p class="note" id="staleNote" hidden>Data settings changed since the last refresh. Refresh to load matching quotes.</p>
+  </section>
+
+  <section class="panel" aria-label="Pricing settings">
+    <h2>Pricing</h2>
+    <div class="field">
+      <label for="slip">Fill worse than mid by <output id="slipOut"></output> per box</label>
+      <input type="range" id="slip" min="0" max="0.5" step="0.05">
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="minSize">Minimum leg size</label>
+        <select id="minSize">
+          <option value="1">Any</option>
+          <option value="5">5 lots</option>
+          <option value="10">10 lots</option>
+          <option value="20">20 lots</option>
+        </select>
+      </div>
+      <div class="field">
+        <span class="lbl" id="bLbl">Rate basis</span>
+        <div class="seg" role="group" aria-labelledby="bLbl">
+          <button type="button" id="bEff" aria-pressed="true">Annual</button>
+          <button type="button" id="bSimple" aria-pressed="false">Simple</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label class="check"><input type="checkbox" id="tickOn"> Round credit down to tick</label>
+        <select id="tick" aria-label="Tick size"><option value="0.05">0.05</option><option value="0.1">0.10</option></select>
+      </div>
+      <div class="field">
+        <label for="bench">Custom benchmark (%)</label>
+        <input type="number" id="bench" step="0.01" inputmode="decimal" placeholder="Optional">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="sofrBand">Only within ± this many % points of SOFR</label>
+        <input type="number" id="sofrBand" step="0.05" min="0" inputmode="decimal" placeholder="Off">
+        <p class="hint" id="bandHint"></p>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="sofrAdj"> Match SOFR to the rate basis</label>
+        <p class="hint">SOFR is quoted act/360. This converts it to act/365 so the spread compares like with like.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Benchmark rates">
+    <h2>Benchmarks</h2>
+    <table>
+      <thead><tr><th>Rate</th><th class="num">Yield</th><th class="num">As of</th></tr></thead>
+      <tbody id="bmBody"></tbody>
+    </table>
+    <p class="small bmnote" id="bmNote"></p>
+    <p class="small bmnote">Treasury yields are constant-maturity, quoted on an investment basis, from FRED. SOFR is the overnight rate as published.</p>
+    <div class="grid2">
+      <div class="field">
+        <label for="sofrOverride">SOFR override (%)</label>
+        <input type="number" id="sofrOverride" step="0.01" inputmode="decimal" placeholder="Use FRED">
+      </div>
+      <div class="field">
+        <span class="lbl">Benchmark data</span>
+        <button type="button" class="btn" id="bmBtn">Refresh benchmarks</button>
+      </div>
+    </div>
+    <div class="small bmnote" id="bmStatus" role="status" aria-live="polite"></div>
+  </section>
+
+  <p id="insight"></p>
+  <ol id="list"></ol>
+
+  <p class="foot">Short box: sell the lower-strike call and the higher-strike put, buy the higher-strike call and the lower-strike put. You receive the credit now and owe the width at expiration. This page only reads quotes. It never places orders.</p>
+</main>
+
+<script>
+const SERVER = "Robinhood Trading";
+const DEFAULTS = { chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
+  slip: 0.10, minSize: 1, basis: "eff", tickOn: false, tick: 0.1, bench: "", sort: "rate", auto: "0", sofrBand: "", sofrOverride: "", sofrAdj: true };
+const DATA_KEYS = ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes"];
+const MAX_ROWS = 60;
+
+let prefs = Object.assign({}, DEFAULTS);
+try { const s = localStorage.getItem("shortBoxLivePrefs"); if (s) Object.assign(prefs, JSON.parse(s)); } catch (e) {}
+function savePrefs() { try { localStorage.setItem("shortBoxLivePrefs", JSON.stringify(prefs)); } catch (e) {} }
+
+let snap = null;
+try { const s = localStorage.getItem("shortBoxLiveSnap"); if (s) snap = JSON.parse(s); } catch (e) {}
+function saveSnap() { try { localStorage.setItem("shortBoxLiveSnap", JSON.stringify(snap)); } catch (e) {} }
+
+const $ = (s) => document.querySelector(s);
+const r2 = (x) => Math.round(x * 100) / 100;
+const mid = (q) => (q[0] + q[1]) / 2;
+const money = (x) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pct = (x) => (x === null ? "n/a" : (x * 100).toFixed(2) + "%");
+
+function todayET() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
+function daysBetween(a, b) {
+  const [y1, m1, d1] = a.split("-").map(Number);
+  const [y2, m2, d2] = b.split("-").map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 864e5);
+}
+function fmtExp(e) {
+  const [y, m, d] = e.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+function fmtTime(ms) {
+  return new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "America/New_York" }) + " ET";
+}
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+function lastWeekday(y, m) {
+  const d = new Date(Date.UTC(y, m, 0));
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.getUTCDate();
+}
+function tosExpiry(ds) {
+  const [y, m, d] = ds.exp.split("-").map(Number);
+  const date = d + " " + MONTHS[m - 1] + " " + String(y).slice(2);
+  if (ds.chain === "SPX") return date + " [AM]";
+  if (d === lastWeekday(y, m)) return ([3, 6, 9, 12].includes(m) ? "(Quarterlys) " : "(EOM) ") + date;
+  return "(Weeklys) " + date;
+}
+function tosString(r) {
+  return "SELL -1 IRON CONDOR SPX 100 " + tosExpiry(r.ds) + " " + [r.k1, r.k2, r.k2, r.k1].join("/") + " CALL/PUT @" + r.c.toFixed(2) + " LMT";
+}
+async function copyText(text, input) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) {}
+  try {
+    input.focus(); input.select();
+    if (document.execCommand("copy")) return true;
+  } catch (e) {}
+  try { input.focus(); input.select(); } catch (e) {}
+  return false;
+}
+let lastShown = [];
+function parseNums(s) {
+  return String(s || "").split(/[,\s]+/).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+}
+function rate(W, c, d, basis) {
+  if (!(c > 0) || c >= W || d <= 0) return null;
+  return basis === "eff" ? Math.pow(W / c, 365 / d) - 1 : (W / c - 1) * 365 / d;
+}
+function divisible(k, m) { return m <= 0 || Math.abs(k / m - Math.round(k / m)) < 1e-9; }
+
+/* ---------- connector access ---------- */
+let mcp = null;
+let running = false, cancelled = false, spotId = null, timer = null;
+const instCache = new Map();
+
+const FATAL = ["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy",
+  "approval_required", "not_granted", "capability_disabled", "capability_removed", "cancelled", "consent_required", "user_changed"];
+
+function tryParse(res) {
+  try {
+    const t = (res.content || []).find((b) => b.type === "text");
+    return t ? JSON.parse(t.text) : {};
+  } catch (e) { return {}; }
+}
+function unwrap(p) {
+  if (p && typeof p === "object" && p.data && typeof p.data === "object") return p.data;
+  return p && typeof p === "object" ? p : {};
+}
+async function call(tool, input) {
+  let attempt = 0;
+  for (;;) {
+    if (cancelled) throw { code: "cancelled", message: "Stopped." };
+    try {
+      const opts = { cache: false };
+      if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) opts.signal = AbortSignal.timeout(90000);
+      const res = await mcp.callTool(SERVER, tool, input, opts);
+      return unwrap(res.payload !== undefined ? res.payload : tryParse(res));
+    } catch (e) {
+      if (e && e.retryable && attempt === 0) { attempt++; await sleep((e.retryAfterMs || 1500) + Math.random() * 500); continue; }
+      throw e;
+    }
+  }
+}
+function explain(e) {
+  const c = e && e.code;
+  const m = (e && e.message) || String(e);
+  switch (c) {
+    case "server_not_connected": return "Robinhood Trading is not connected. Add it in claude.ai Settings, then Connectors, and reload this page.";
+    case "needs_reauth": return "Your Robinhood Trading connection expired. Reconnect it in claude.ai Settings, then Connectors.";
+    case "selection_required": return "You have more than one Robinhood Trading connector. Choose one when prompted, then reload.";
+    case "not_in_manifest": return "This page is not allowed to use Robinhood Trading. Reload the page and allow the connector when asked.";
+    case "blocked_by_policy": return "Your organization blocks one of the Robinhood Trading tools this page needs.";
+    case "approval_required": return "Your organization requires approval for these tool calls, which pages can't request yet.";
+    case "not_granted": case "capability_disabled": case "capability_removed":
+      return "This view can't reach your connectors. Open the page in claude.ai or the Claude app.";
+    case "consent_required": return "Connector access was declined. Refresh again and allow it when asked.";
+    case "cancelled": return "Stopped.";
+    case "server_unavailable": case "upstream_error": return "Robinhood did not respond. Wait a moment and refresh again. (" + m + ")";
+    case "tool_error": return "Robinhood reported an error: " + m;
+    default: return m;
+  }
+}
+function setStatus(text, cls) {
+  const el = $("#status");
+  el.textContent = text;
+  el.className = cls || "";
+}
+
+/* ---------- fetching ---------- */
+async function getSpot() {
+  if (!spotId) {
+    const d = await call("search", { query: "SPX", asset_type: "market_index", limit: 5 });
+    const hit = (d.market_indexes || []).find((x) => x.symbol === "SPX");
+    if (!hit) throw new Error("Could not find the SPX index.");
+    spotId = hit.id;
+  }
+  const q = await call("get_index_quotes", { instrument_ids: [spotId] });
+  const v = Number(q.quotes && q.quotes[0] && q.quotes[0].value);
+  if (!Number.isFinite(v)) throw new Error("No SPX index level returned.");
+  return v;
+}
+async function getChains() {
+  const d = await call("get_option_chains", { underlying_symbol: "SPX" });
+  return d.chains || [];
+}
+async function walk(chain, exp, type, lo, hi, startCursor) {
+  let cursor = startCursor;
+  const out = [];
+  for (let page = 0; page < 15; page++) {
+    const input = { chain_id: chain.id, expiration_dates: exp, type };
+    if (cursor) input.cursor = cursor;
+    const d = await call("get_option_instruments", input);
+    const list = d.instruments || [];
+    for (const it of list) {
+      const k = Number(it.strike_price);
+      if (k >= lo && k <= hi && it.state !== "inactive" && it.tradability !== "untradable") out.push({ id: it.id, k });
+    }
+    const last = list.length ? Number(list[list.length - 1].strike_price) : null;
+    if (!d.next || (last !== null && last > hi)) break;
+    cursor = d.next;
+  }
+  return out;
+}
+async function fetchInstruments(chain, exp, type, lo, hi) {
+  const key = chain.id + "|" + exp + "|" + type;
+  const c = instCache.get(key);
+  if (c && c.lo <= lo && c.hi >= hi) return c.items;
+  let items = null;
+  try { items = await walk(chain, exp, type, lo, hi, btoa("p=" + (lo - 0.01).toFixed(4))); }
+  catch (e) { if (e && FATAL.includes(e.code)) throw e; items = null; }
+  if (!items || !items.length) items = await walk(chain, exp, type, lo, hi, null);
+  instCache.set(key, { lo, hi, items });
+  return items;
+}
+async function fetchQuotes(ids) {
+  const map = new Map();
+  const batches = [];
+  for (let i = 0; i < ids.length; i += 25) batches.push(ids.slice(i, i + 25));
+  await Promise.all(batches.map(async (b) => {
+    const d = await call("get_option_quotes", { instrument_ids: b });
+    for (const r of d.results || []) {
+      const q = (r && r.quote) || r;
+      if (q && q.instrument_id) map.set(q.instrument_id, q);
+    }
+  }));
+  return map;
+}
+function quoteArr(q) {
+  if (!q) return null;
+  const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  const a = [Number(q.bid_price), Number(q.ask_price), Number(q.bid_size || 0), Number(q.ask_size || 0), num(q.volume), num(q.open_interest)];
+  return a[0] > 0 && a[1] > 0 && a[1] >= a[0] ? a : null;
+}
+
+function readDataParams() {
+  return { chain: prefs.chain, dteMin: prefs.dteMin, dteMax: prefs.dteMax, range: prefs.range, mult: prefs.mult,
+    widths: parseNums(prefs.widths), strikes: parseNums(prefs.strikes) };
+}
+
+async function refresh() {
+  if (running || oneBusy) return;
+  if (!mcp) { setStatus("This view can't reach your connectors. Open the page in claude.ai or the Claude app.", "err"); return; }
+  loadBenchmarks(false);
+  running = true; cancelled = false;
+  $("#refreshBtn").disabled = true; $("#stopBtn").disabled = false;
+  const params = readDataParams();
+  const warnings = [];
+  try {
+    if (!params.strikes.length && !params.widths.length) throw new Error("Enter at least one spread width or a list of specific strikes.");
+    setStatus("Reading the SPX level...");
+    const spot = await getSpot();
+    setStatus("Reading expirations...");
+    const chains = (await getChains()).filter((c) => params.chain === "BOTH" || c.symbol === params.chain);
+    if (!chains.length) throw new Error("No " + params.chain + " chain was returned.");
+    const today = todayET();
+    const targets = [];
+    for (const c of chains) for (const e of c.expiration_dates || []) {
+      const d = daysBetween(today, e);
+      if (d >= 1 && d >= params.dteMin && d <= params.dteMax) targets.push({ chain: c, exp: e, d });
+    }
+    targets.sort((a, b) => a.d - b.d || a.chain.symbol.localeCompare(b.chain.symbol));
+    if (!targets.length) throw new Error("No expirations fall between " + params.dteMin + " and " + params.dteMax + " days.");
+
+    const specific = params.strikes.length > 0;
+    const lo = specific ? Math.min(...params.strikes) : spot - params.range;
+    const hi = specific ? Math.max(...params.strikes) : spot + params.range;
+    const datasets = [];
+    let newest = 0;
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      const label = t.chain.symbol + " " + fmtExp(t.exp);
+      try {
+        setStatus("(" + (i + 1) + " of " + targets.length + ") " + label + ": finding strikes...");
+        const [calls, puts] = await Promise.all([
+          fetchInstruments(t.chain, t.exp, "call", lo, hi),
+          fetchInstruments(t.chain, t.exp, "put", lo, hi)
+        ]);
+        const cBy = new Map(calls.map((x) => [x.k, x.id]));
+        const pBy = new Map(puts.map((x) => [x.k, x.id]));
+        let ks = Array.from(cBy.keys()).filter((k) => pBy.has(k));
+        if (specific) ks = ks.filter((k) => params.strikes.includes(k));
+        else ks = ks.filter((k) => divisible(k, params.mult));
+        ks.sort((a, b) => a - b);
+        let need;
+        if (specific) need = ks;
+        else {
+          const set = new Set(ks);
+          need = ks.filter((k) => params.widths.some((w) => set.has(k + w) || set.has(k - w)));
+        }
+        if (!need.length) { warnings.push(label + ": no matching strikes"); continue; }
+        setStatus("(" + (i + 1) + " of " + targets.length + ") " + label + ": quoting " + need.length * 2 + " options...");
+        const ids = [];
+        need.forEach((k) => { ids.push(cBy.get(k), pBy.get(k)); });
+        const qs = await fetchQuotes(ids);
+        const strikes = {};
+        for (const k of need) {
+          const qc = qs.get(cBy.get(k)), qp = qs.get(pBy.get(k));
+          const c = quoteArr(qc), p = quoteArr(qp);
+          if (!c || !p) continue;
+          strikes[k] = { c, p, ci: cBy.get(k), pi: pBy.get(k), f: Date.now() };
+          for (const q of [qc, qp]) { const u = Date.parse(q.updated_at); if (u > newest) newest = u; }
+        }
+        datasets.push({ chain: t.chain.symbol, chainId: t.chain.id, settle: t.chain.settle_on_open ? "AM" : "PM", exp: t.exp, strikes });
+      } catch (e) {
+        if (e && FATAL.includes(e.code)) throw e;
+        warnings.push(label + ": " + explain(e));
+      }
+    }
+    snap = { datasets, spot, refreshedAt: Date.now(), newest, params };
+    saveSnap();
+    const w = warnings.length ? " Skipped: " + warnings.join("; ") + "." : "";
+    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + ". " + datasets.length + " expiration" + (datasets.length === 1 ? "" : "s") + " loaded." + w, warnings.length ? "" : "ok");
+  } catch (e) {
+    setStatus(explain(e), e && e.code === "cancelled" ? "" : "err");
+  } finally {
+    running = false;
+    $("#refreshBtn").disabled = false; $("#stopBtn").disabled = true;
+    render(); updateStale();
+  }
+}
+
+/* ---------- benchmarks (FRED) ---------- */
+const BM_SERVER = "FRED MCP";
+const BM_SERIES = [
+  { id: "SOFR", label: "SOFR (overnight)" },
+  { id: "DGS3MO", label: "3-month T-bill" },
+  { id: "DGS6MO", label: "6-month T-bill" },
+  { id: "DGS1", label: "1-year Treasury" }
+];
+let bm = null, bmRunning = false, lastHidden = 0;
+try { const t = localStorage.getItem("shortBoxLiveBench"); if (t) bm = JSON.parse(t); } catch (e) {}
+function saveBm() { try { localStorage.setItem("shortBoxLiveBench", JSON.stringify(bm)); } catch (e) {} }
+function fmtDay(d) {
+  const [y, m, dd] = d.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+function setBm(text, isErr) {
+  const el = $("#bmStatus");
+  el.textContent = text;
+  el.className = "small bmnote" + (isErr ? " warn" : "");
+}
+function explainBm(e) {
+  switch (e && e.code) {
+    case "server_not_connected": return "FRED MCP is not connected. Add it in claude.ai Settings, then Connectors, or type a SOFR override below.";
+    case "needs_reauth": return "Your FRED MCP connection expired. Reconnect it in claude.ai Settings, then Connectors, or type a SOFR override below.";
+    case "not_in_manifest": return "This page is not allowed to use FRED MCP. Reload the page and allow the connector when asked, or type a SOFR override below.";
+    case "selection_required": return "You have more than one FRED MCP connector. Choose one when prompted, then reload.";
+    default: return explain(e);
+  }
+}
+async function fredLatest(id) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const opts = { cache: false };
+      if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) opts.signal = AbortSignal.timeout(60000);
+      const res = await mcp.callTool(BM_SERVER, "fred-get-series-observations", { series_id: id, limit: 5, sort_order: "desc" }, opts);
+      let p = res.payload;
+      if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { p = null; } }
+      if (!p || !Array.isArray(p.observations)) p = tryParse(res);
+      const o = (p.observations || []).find((x) => Number.isFinite(parseFloat(x[1])));
+      if (!o) throw new Error("No recent value for " + id + ".");
+      return { date: o[0], value: parseFloat(o[1]) };
+    } catch (e) {
+      if (e && e.retryable && attempt === 0) { await sleep((e.retryAfterMs || 1500) + Math.random() * 500); continue; }
+      throw e;
+    }
+  }
+}
+async function loadBenchmarks(force) {
+  if (!mcp || bmRunning) return;
+  if (!force && bm && Date.now() - bm.fetchedAt < 30 * 60 * 1000) return;
+  bmRunning = true; $("#bmBtn").disabled = true; setBm("Reading benchmark rates...");
+  const prev = new Map(((bm && bm.rows) || []).map((r) => [r.id, r]));
+  const got = new Map();
+  let firstErr = null;
+  try {
+    try { got.set(BM_SERIES[0].id, await fredLatest(BM_SERIES[0].id)); }
+    catch (e) { firstErr = e; if (e && FATAL.includes(e.code)) throw e; }
+    await Promise.all(BM_SERIES.slice(1).map(async (x) => {
+      try { got.set(x.id, await fredLatest(x.id)); } catch (e) { if (!firstErr) firstErr = e; }
+    }));
+    if (!got.size) throw firstErr || new Error("No benchmark rates returned.");
+    const rows = BM_SERIES.map((x) => got.has(x.id) ? Object.assign({ id: x.id, label: x.label }, got.get(x.id)) : prev.get(x.id)).filter(Boolean);
+    bm = { rows, fetchedAt: Date.now() }; saveBm();
+    setBm(got.size < BM_SERIES.length ? "Some rates could not be read. Showing the last saved values for those." : "Updated " + fmtTime(bm.fetchedAt) + ".");
+  } catch (e) {
+    setBm(explainBm(e), true);
+  } finally {
+    bmRunning = false; $("#bmBtn").disabled = false;
+    renderBm(); render();
+  }
+}
+function sofrNow() {
+  const o = prefs.sofrOverride;
+  if (o !== "" && o !== null && Number.isFinite(Number(o))) return { value: Number(o), src: "override" };
+  const r = bm && bm.rows.find((x) => x.id === "SOFR");
+  return r ? { value: r.value, src: "FRED", date: r.date } : null;
+}
+function sofrCompare() {
+  const s = sofrNow();
+  if (!s) return null;
+  const x = s.value / 100;
+  if (!prefs.sofrAdj) return x;
+  return prefs.basis === "eff" ? Math.pow(1 + x / 360, 365) - 1 : x * 365 / 360;
+}
+function fmtInt(v) { return v === null || v === undefined || !Number.isFinite(v) ? "\u2013" : v.toLocaleString("en-US"); }
+function spreadText(diff) {
+  const b = Math.round(diff * 10000);
+  if (b === 0) return "At SOFR";
+  return (b > 0 ? "+" : "−") + Math.abs(b) + " bps (" + (b > 0 ? "premium to SOFR)" : "discount to SOFR)");
+}
+function sofrFacts(r) {
+  if (r.sofr === null) return "<div><span>Spread to SOFR</span><strong>n/a</strong></div><div><span>SOFR used</span><strong>Not loaded</strong></div>";
+  return "<div><span>Spread to SOFR</span><strong>" + spreadText(r.rt - r.sofr) + "</strong></div>" +
+    "<div><span>SOFR used</span><strong>" + (r.sofr * 100).toFixed(2) + "%</strong></div>";
+}
+function renderBm() {
+  const body = $("#bmBody");
+  body.innerHTML = !bm || !bm.rows.length
+    ? '<tr><td colspan="3" class="small">No rates loaded yet.</td></tr>'
+    : bm.rows.map((r) => "<tr><td>" + esc(r.label) + '</td><td class="num">' + r.value.toFixed(2) + '%</td><td class="num">' + esc(fmtDay(r.date)) + "</td></tr>").join("");
+  const s = sofrNow(), c = sofrCompare();
+  let t;
+  if (!s) t = "No SOFR value yet.";
+  else {
+    const src = s.src === "override" ? "your override" : "FRED";
+    if (!prefs.sofrAdj) t = "SOFR used for spreads: " + s.value.toFixed(2) + "% as published (" + src + ").";
+    else t = "SOFR used for spreads: " + (c * 100).toFixed(2) + "% on the " + (prefs.basis === "eff" ? "annual" : "simple") + " act/365 basis, from " + s.value.toFixed(2) + "% (" + src + ").";
+  }
+  $("#bmNote").textContent = t;
+  $("#bandHint").textContent = prefs.sofrBand !== "" && !s ? "Needs a SOFR value. Refresh benchmarks or type an override." : "";
+}
+
+/* ---------- single-spread refresh ---------- */
+const REFRESH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
+let oneBusy = false;
+const chainPending = new WeakMap();
+async function ensureChain(ds) {
+  if (ds.chainId) return;
+  if (!chainPending.has(ds)) {
+    chainPending.set(ds, getChains().then((cs) => {
+      const ch = cs.find((c) => c.symbol === ds.chain);
+      if (!ch) throw new Error("Could not find the " + ds.chain + " chain.");
+      ds.chainId = ch.id;
+    }).finally(() => chainPending.delete(ds)));
+  }
+  await chainPending.get(ds);
+}
+async function resolveLegIds(ds, k) {
+  const s = ds.strikes[k];
+  if (s.ci && s.pi) return;
+  await ensureChain(ds);
+  const res = await Promise.all(["call", "put"].map((type) =>
+    call("get_option_instruments", { chain_id: ds.chainId, expiration_dates: ds.exp, strike_price: Number(k).toFixed(4), type })));
+  const pick = (d) => ((d.instruments || []).find((x) => Number(x.strike_price) === Number(k)) || {}).id;
+  s.ci = pick(res[0]); s.pi = pick(res[1]);
+  if (!s.ci || !s.pi) throw new Error("Could not find the " + k + " contracts.");
+}
+function legsPulledAt(r) {
+  const t = (k) => (r.ds.strikes[k] && r.ds.strikes[k].f) || (snap && snap.refreshedAt) || 0;
+  return Math.min(t(r.k1), t(r.k2));
+}
+async function refreshOne(idx, btn) {
+  const r = lastShown[idx];
+  if (!r || oneBusy) return;
+  const key = r.ds.chain + "|" + r.ds.exp + "|" + r.k1 + "|" + r.k2;
+  const detail = btn.closest(".detail");
+  const msg = detail && detail.querySelector(".rmsg");
+  const say = (t) => { if (msg) msg.textContent = t; };
+  if (running) { say("A full refresh is running. Try again when it finishes."); return; }
+  if (!mcp) { say("This view can't reach your connectors."); return; }
+  const mySnap = snap;
+  oneBusy = true; cancelled = false;
+  btn.disabled = true; btn.classList.add("spin"); say("Refreshing...");
+  let note = "";
+  try {
+    await Promise.all([resolveLegIds(r.ds, r.k1), resolveLegIds(r.ds, r.k2)]);
+    const a = r.ds.strikes[r.k1], b = r.ds.strikes[r.k2];
+    const qs = await fetchQuotes([a.ci, a.pi, b.ci, b.pi]);
+    if (snap !== mySnap) return;
+    const ac = quoteArr(qs.get(a.ci)), ap = quoteArr(qs.get(a.pi)), bc = quoteArr(qs.get(b.ci)), bp = quoteArr(qs.get(b.pi));
+    if (!ac || !ap || !bc || !bp) {
+      note = "A leg has no two-sided quote right now, so the previous prices were kept.";
+    } else {
+      const now = Date.now();
+      a.c = ac; a.p = ap; a.f = now;
+      b.c = bc; b.p = bp; b.f = now;
+      for (const id of [a.ci, a.pi, b.ci, b.pi]) { const u = Date.parse(qs.get(id).updated_at); if (u > snap.newest) snap.newest = u; }
+      saveSnap();
+      note = "Updated " + fmtTime(now) + ".";
+    }
+  } catch (e) {
+    note = explain(e);
+  } finally {
+    oneBusy = false;
+  }
+  render();
+  const d = Array.from($("#list").querySelectorAll("details")).find((x) => x.dataset.key === key);
+  if (d) {
+    const m = d.querySelector(".rmsg"); if (m) m.textContent = note;
+    const nb = d.querySelector("button[data-refresh]"); if (nb) nb.focus();
+  } else {
+    setStatus("Refreshed " + r.k1 + " / " + r.k2 + ", which no longer matches your filters. " + note);
+  }
+}
+
+/* ---------- computing ---------- */
+function computeRows() {
+  if (!snap) return [];
+  const today = todayET();
+  const list = parseNums(prefs.strikes), widths = parseNums(prefs.widths);
+  const rows = [];
+  lastHidden = 0;
+  const sc = sofrCompare();
+  const bandRaw = prefs.sofrBand;
+  const band = bandRaw !== "" && bandRaw !== null && Number.isFinite(Number(bandRaw)) && sc !== null ? Number(bandRaw) / 100 : null;
+  for (const ds of snap.datasets) {
+    const d = daysBetween(today, ds.exp);
+    if (d < 1 || d < prefs.dteMin || d > prefs.dteMax) continue;
+    if (prefs.chain !== "BOTH" && ds.chain !== prefs.chain) continue;
+    const ks = Object.keys(ds.strikes).map(Number).sort((a, b) => a - b);
+    const pairs = [];
+    if (list.length) {
+      const set = ks.filter((k) => list.includes(k));
+      for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) pairs.push([set[i], set[j]]);
+    } else {
+      const inRange = (k) => Math.abs(k - snap.spot) <= prefs.range + 1e-9 && divisible(k, prefs.mult);
+      for (const w of widths) for (const k1 of ks) if (ds.strikes[k1 + w] && inRange(k1) && inRange(k1 + w)) pairs.push([k1, k1 + w]);
+    }
+    for (const [k1, k2] of pairs) {
+      const s1 = ds.strikes[k1], s2 = ds.strikes[k2], W = k2 - k1;
+      const mc = r2(mid(s1.c) - mid(s2.c) + mid(s2.p) - mid(s1.p));
+      const nat = r2(s1.c[0] - s2.c[1] + s2.p[0] - s1.p[1]);
+      let c = r2(mc - prefs.slip);
+      if (prefs.tickOn) c = r2(Math.floor(c / prefs.tick + 1e-9) * prefs.tick);
+      const size = Math.min(s1.c[2], s2.c[3], s2.p[2], s1.p[3]);
+      if (size < prefs.minSize) continue;
+      const rt = rate(W, c, d, prefs.basis);
+      if (rt === null) continue;
+      if (band !== null && Math.abs(rt - sc) > band + 1e-12) { lastHidden++; continue; }
+      rows.push({ ds, d, k1, k2, W, s1, s2, mc, nat, c, size, rt, sofr: sc });
+    }
+  }
+  const s = prefs.sort;
+  rows.sort((a, b) => {
+    if (s === "exp") return a.d - b.d || a.rt - b.rt;
+    if (s === "size") return b.size - a.size || a.rt - b.rt;
+    return a.rt - b.rt || b.size - a.size;
+  });
+  return rows;
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  renderBm();
+  $("#slipOut").textContent = Number(prefs.slip).toFixed(2);
+  const list = $("#list"), insight = $("#insight");
+  if (!snap) {
+    insight.textContent = "";
+    list.innerHTML = '<li class="empty">Set your expiration window, widths, and strikes, then tap Refresh from Robinhood. Quotes are read through your connector each time.</li>';
+    return;
+  }
+  $("#sub").textContent = "SPX " + Number(snap.spot).toFixed(2) + " at " + fmtTime(snap.refreshedAt) + ". Newest option quote " + (snap.newest ? fmtTime(snap.newest) : "unknown") + ".";
+  const rows = computeRows();
+  if (!rows.length) {
+    insight.textContent = "";
+    list.innerHTML = '<li class="empty">No pairs match. Widen the expiration window, strike range, or SOFR band, lower the minimum leg size, or refresh.</li>';
+    return;
+  }
+  const stale = snap.newest && snap.refreshedAt - snap.newest > 30 * 60 * 1000;
+  const best = rows.slice().sort((a, b) => a.rt - b.rt)[0];
+  const bump = rate(best.W, best.c - 0.05, best.d, prefs.basis) - best.rt;
+  insight.textContent = rows.length + " pair" + (rows.length === 1 ? "" : "s") + (rows.length > MAX_ROWS ? ", showing " + MAX_ROWS : "") +
+    ". Each 0.05 of credit moves the best pair's rate about " + (bump * 100).toFixed(2) + "%." +
+    (lastHidden ? " " + lastHidden + " more hidden by the SOFR filter." : "") +
+    (stale ? " The newest quote is more than 30 minutes old, so the market may be closed." : "");
+  const bench = prefs.bench === "" ? null : Number(prefs.bench);
+  const openKeys = new Set();
+  try { list.querySelectorAll("details[open]").forEach((d) => openKeys.add(d.dataset.key)); } catch (e) {}
+  lastShown = rows.slice(0, MAX_ROWS);
+  list.innerHTML = lastShown.map((r, idx) => {
+    const key = r.ds.chain + "|" + r.ds.exp + "|" + r.k1 + "|" + r.k2;
+    const rm = rate(r.W, r.mc, r.d, prefs.basis), rn = rate(r.W, r.nat, r.d, prefs.basis);
+    let vs = "";
+    if (bench !== null && !Number.isNaN(bench)) {
+      const bps = Math.round((r.rt * 100 - bench) * 100);
+      vs = '<div class="small">' + (bps >= 0 ? "+" : "\u2212") + Math.abs(bps) + " bps vs benchmark</div>";
+    }
+    const center = (r.k1 + r.k2) / 2, off = center - snap.spot;
+    const offTxt = Math.abs(off).toFixed(0) + (off >= 0 ? " above" : " below") + " SPX";
+    const legs = [
+      ["Sell", r.k1 + " call", r.s1.c[0], r.s1.c[2], "sell", r.s1.c[4], r.s1.c[5]],
+      ["Buy", r.k2 + " call", r.s2.c[1], r.s2.c[3], "buy", r.s2.c[4], r.s2.c[5]],
+      ["Sell", r.k2 + " put", r.s2.p[0], r.s2.p[2], "sell", r.s2.p[4], r.s2.p[5]],
+      ["Buy", r.k1 + " put", r.s1.p[1], r.s1.p[3], "buy", r.s1.p[4], r.s1.p[5]]
+    ];
+    const isBest = r === best && prefs.sort === "rate";
+    return '<li class="pair' + (isBest ? " best" : "") + '"><details data-key="' + esc(key) + '"' + (openKeys.has(key) ? " open" : "") + '><summary><div>' +
+      '<div class="strikes">' + r.k1 + " / " + r.k2 + "</div>" +
+      '<div class="small">' + esc(r.ds.chain) + " " + esc(fmtExp(r.ds.exp)) + " (" + esc(r.ds.settle) + "), " + r.d + " days, " + r.W + " wide</div>" +
+      '<div class="small">Credit <b>' + money(r.c) + "</b>, mid " + money(r.mc) + ", smallest leg <b>" + r.size + "</b></div>" +
+      '</div><div class="rate"><div class="big">' + pct(r.rt) + '</div><div class="small">' + pct(rm) + " at mid</div>" + vs + "</div></summary>" +
+      '<div class="detail"><div class="facts">' +
+      "<div><span>Cash received per box</span><strong>$" + money(r.c * 100) + "</strong></div>" +
+      "<div><span>Owed at expiration</span><strong>$" + money(r.W * 100) + "</strong></div>" +
+      "<div><span>Interest per box</span><strong>$" + money((r.W - r.c) * 100) + "</strong></div>" +
+      "<div><span>Box center</span><strong>" + offTxt + "</strong></div>" +
+      "<div><span>Natural-side credit</span><strong>" + money(r.nat) + "</strong></div>" +
+      "<div><span>Rate at natural side</span><strong>" + pct(rn) + "</strong></div>" + sofrFacts(r) + "</div>" +
+      (r.c < r.nat ? '<p class="small warn">This credit is below the natural-side credit.</p>' : "") +
+      '<div class="legbar"><span class="small">Quotes pulled ' + esc(fmtTime(legsPulledAt(r))) + '</span><button type="button" class="iconbtn" data-refresh="' + idx + '" aria-label="Refresh this spread" title="Refresh this spread">' + REFRESH_SVG + '</button></div><div class="small rmsg" role="status" aria-live="polite"></div>' +
+      '<table><thead><tr><th>Action</th><th>Leg</th><th class="num">Volume</th><th class="num">Open Int.</th><th class="num">Price</th><th class="num">Size</th></tr></thead><tbody>' +
+      legs.map((l) => '<tr><td class="' + l[4] + '">' + l[0] + "</td><td>" + l[1] + '</td><td class="num">' + fmtInt(l[5]) + '</td><td class="num">' + fmtInt(l[6]) + '</td><td class="num">' + money(l[2]) + '</td><td class="num">' + l[3] + "</td></tr>").join("") +
+      "</tbody></table>" +
+      '<div class="tos"><label class="small" for="tos' + idx + '">ThinkorSwim order</label><div class="row"><input type="text" id="tos' + idx + '" readonly value="' + esc(tosString(r)) + '"><button type="button" class="btn primary" data-copy="' + idx + '">Copy</button></div><div class="small copied" role="status"></div></div>' +
+      "</div></details></li>";
+  }).join("");
+}
+function updateStale() {
+  const el = $("#staleNote");
+  if (!snap || !snap.params) { el.hidden = true; return; }
+  const cur = readDataParams();
+  const same = JSON.stringify(cur) === JSON.stringify(snap.params);
+  el.hidden = same;
+}
+
+/* ---------- controls ---------- */
+function syncInputs() {
+  for (const k of ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
+  $("#slip").value = prefs.slip;
+  $("#tickOn").checked = !!prefs.tickOn;
+  $("#sofrAdj").checked = !!prefs.sofrAdj;
+  $("#bEff").setAttribute("aria-pressed", prefs.basis === "eff");
+  $("#bSimple").setAttribute("aria-pressed", prefs.basis === "simple");
+}
+function bind(id, key, kind) {
+  const el = $("#" + id);
+  const evt = el.tagName === "SELECT" ? "change" : "input";
+  el.addEventListener(evt, () => {
+    let v = el.value;
+    if (kind === "num") { v = Number(v); if (!Number.isFinite(v)) return; }
+    prefs[key] = v;
+    savePrefs(); render();
+    if (DATA_KEYS.includes(key)) updateStale();
+    if (key === "auto") setupAuto();
+  });
+}
+[["chain", "chain"], ["widths", "widths"], ["strikes", "strikes"], ["sort", "sort"], ["auto", "auto"], ["bench", "bench"]].forEach((a) => bind(a[0], a[1]));
+[["dteMin", "dteMin"], ["dteMax", "dteMax"], ["range", "range"], ["mult", "mult"], ["slip", "slip"], ["minSize", "minSize"], ["tick", "tick"]].forEach((a) => bind(a[0], a[1], "num"));
+$("#tickOn").addEventListener("change", (e) => { prefs.tickOn = e.target.checked; savePrefs(); render(); });
+bind("sofrBand", "sofrBand");
+bind("sofrOverride", "sofrOverride");
+$("#sofrAdj").addEventListener("change", (e) => { prefs.sofrAdj = e.target.checked; savePrefs(); render(); });
+$("#bmBtn").addEventListener("click", () => loadBenchmarks(true));
+$("#bEff").addEventListener("click", () => { prefs.basis = "eff"; syncInputs(); savePrefs(); render(); });
+$("#bSimple").addEventListener("click", () => { prefs.basis = "simple"; syncInputs(); savePrefs(); render(); });
+$("#list").addEventListener("click", async (e) => {
+  const rb = e.target.closest && e.target.closest("button[data-refresh]");
+  if (rb) { refreshOne(Number(rb.dataset.refresh), rb); return; }
+  const b = e.target.closest && e.target.closest("button[data-copy]");
+  if (!b) return;
+  const r = lastShown[Number(b.dataset.copy)];
+  if (!r) return;
+  const wrap = b.parentElement, msg = wrap.nextElementSibling, input = wrap.querySelector("input");
+  const ok = await copyText(tosString(r), input);
+  msg.textContent = ok ? "Copied. Paste it into the ThinkorSwim order ticket." : "Copy was blocked here. The order is selected: press Ctrl+C or Cmd+C.";
+});
+$("#refreshBtn").addEventListener("click", refresh);
+$("#stopBtn").addEventListener("click", () => { cancelled = true; setStatus("Stopping after the current request..."); });
+
+function setupAuto() {
+  if (timer) { clearInterval(timer); timer = null; }
+  const s = Number(prefs.auto);
+  if (s > 0) timer = setInterval(() => { if (!running && !document.hidden && mcp) refresh(); }, s * 1000);
+}
+
+syncInputs();
+render();
+updateStale();
+if (snap) setStatus("Showing the last saved refresh from " + fmtTime(snap.refreshedAt) + ". Tap Refresh for current quotes.");
+setupAuto();
+
+(async () => {
+  try {
+    mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
+  } catch (e) { mcp = null; }
+  if (!mcp) {
+    $("#refreshBtn").disabled = true;
+    $("#bmBtn").disabled = true;
+    setStatus("This view can't reach your connectors, so it can't refresh. Open the page in claude.ai or the Claude app.", "err");
+  } else { loadBenchmarks(false); }
+})();
+</script>
+</body>
+</html>

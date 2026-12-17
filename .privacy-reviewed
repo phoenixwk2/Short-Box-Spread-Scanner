@@ -1,0 +1,3 @@
+# Images someone has looked at and found free of account data: <blob id> <path> <note>.
+# scripts/privacy_guard.py refuses any other image. Add a line only after viewing that exact version
+# (blob id from `git ls-files -s <path>`, or from the guard's finding).

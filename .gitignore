@@ -1,0 +1,35 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*.json
+*.secret
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Saved quote snapshots / exports (may contain account-adjacent data)
+exports/
+*.csv
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Logs and temp
+*.log
+tmp/
+node_modules/
+
+# Privacy guard: private list of SHA-256 digests (scripts/privacy_guard.py --add)
+local/
+__pycache__/
+*.pyc

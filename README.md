@@ -1,0 +1,58 @@
+# Short Box Spread Scanner
+
+A single-page scanner for **SPX / SPXW short box spreads** used as
+financing. It ranks strike pairs by implied borrowing rate, compares each
+with SOFR and Treasury yields, and builds a ThinkorSwim order string you can
+copy.
+
+> **Read-only.** The scanner reads quotes and never places orders. Not
+> financial advice; verify every price and the settlement style (AM vs PM)
+> before trading.
+
+## Features
+- SPX (AM-settled) and SPXW (PM-settled) chains, or both
+- Filters: days to expiration, strike range, strike multiples, spread
+  widths, specific strikes, minimum leg size
+- Pricing: slippage off mid, optional round-down to tick, annual or simple
+  rate basis
+- Benchmarks: SOFR, 3m / 6m T-bill, 1y Treasury from FRED, with SOFR
+  override, act/360 to act/365 adjustment and an optional "within ± X% of
+  SOFR" band
+- Per-spread refresh, auto-refresh (1 or 5 minutes), light/dark theme
+- Settings and last snapshot persist in `localStorage`
+
+## Requirements
+Open `index.html` inside **claude.ai or the Claude app** (for example as an
+artifact) with these connectors enabled:
+
+| Connector | Used for |
+|---|---|
+| Robinhood Trading | SPX level, option chains, quotes |
+| FRED MCP | SOFR and Treasury yields |
+
+Opened as a plain local file, the page renders but cannot fetch data.
+
+## Usage
+1. Set the expiration window, widths and strike range under **Data**.
+2. Tap **Refresh from Robinhood**.
+3. Tune **Pricing** (slippage, tick, rate basis, SOFR band).
+4. Expand a card to see the legs and copy the ThinkorSwim order.
+
+## Project layout
+```
+index.html          the whole app (HTML, CSS, JS)
+docs/               how the math and data flow work
+.env.example        placeholder; the app needs no keys
+SECURITY.md         secrets and data-handling notes
+```
+
+## Secrets
+There are none. Access is granted through claude.ai connectors, so no API
+keys live in the repo. `.gitignore` still blocks `.env`, key files and
+exports. See [SECURITY.md](SECURITY.md).
+
+## Docs
+[How it works](docs/how-it-works.md): the trade, rate formulas, data flow.
+
+## License
+None chosen yet. Add a `LICENSE` file before sharing publicly.
