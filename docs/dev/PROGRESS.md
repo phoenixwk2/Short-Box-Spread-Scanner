@@ -84,7 +84,7 @@ Unverified (no live FRED call was made by the assistant)
 - FRED response shape (`observations[].date/value`, `.` for missing) is from FRED's documentation, not a live check.
 
 ## Phase 4: IBKR provider (code done, never run against IBKR)
-Commits: `8625bfb` (research note, [IBKR_RESEARCH.md](IBKR_RESEARCH.md)), then the provider commit.
+Commits: `8625bfb` (research note, [IBKR_RESEARCH.md](IBKR_RESEARCH.md)), then `fb947b9`.
 
 Built
 - `backend/providers/ibkr/`: `client.py` (allowlist of `index_price`, `option_params`, `option_quotes`; connects with
