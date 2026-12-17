@@ -113,5 +113,17 @@ Unverified (no connection to TWS/Gateway was ever made)
 Open questions
 - Does the owner have an IBKR paper account with OPRA and CBOE index data for a first real run?
 
+## Phase 6 (in progress): release hygiene
+- `LICENSE` (MIT) added, README license section updated.
+- CI reworked (`.github/workflows/ci.yml`): critical tier on every push, extended tier (Python 3.11/3.12, Windows 3.13,
+  `pip check`, full-history privacy scan) on PRs, main and weekly. Parsed as valid YAML locally; **never run on GitHub**
+  (Actions unavailable until the repo is public or usage resets), so the first real run may need fixes.
+- New `tests/test_readonly_boundary.py` (static scan of `backend/` for order/account/position names; mutation-checked).
+  113 tests.
+- Unverified: Python 3.11 and 3.12 compatibility (only 3.13 has been run locally); the minimum is 3.11 per package metadata.
+- Remaining: README quick starts per provider, SECURITY.md update (it still says the scanner holds no credentials and
+  that access is only via connectors; the local backend now holds Schwab tokens outside the repo), optional
+  backend-served page.
+
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

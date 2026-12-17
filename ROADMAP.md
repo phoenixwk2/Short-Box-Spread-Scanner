@@ -40,7 +40,8 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 - ~~Choose and add a `LICENSE`~~ Done: MIT (compatible with Schwabdev MIT and ib_async BSD-2).
 - README pass: one quick start per provider, screenshots with demo data only, a plain "not financial advice, not
   affiliated" block, known limits (no open interest from IBKR, Schwab 7-day login).
-- CI: confirm the `tests` job passes on GitHub (it has only run locally); add a privacy-guard step.
+- CI: restructured into a fast critical tier (every push) and an extended tier (PRs, main, weekly); see below.
+  Still to do: confirm it goes green on GitHub once Actions are available (it has never run there).
 - `SECURITY.md` review for the local API threat model (loopback bind, exact origins, tokens never sent to the page).
 - Serve `index.html` from the backend as an option, so one command gives a working page without a second server and
   without CORS (open question since phase 1).
@@ -63,13 +64,23 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 - Caching: a short snapshot cache (a few seconds) so several browser tabs do not multiply broker requests.
 - Revisit the provider seam (`codebase-design` skill) once there are three real providers.
 
+## CI tiers
+| Tier | Runs on | What |
+|---|---|---|
+| critical | every push to any branch, every PR | privacy shape rules on the tree, full test suite (Python 3.13, Ubuntu). About a minute |
+| extended | PRs, pushes to `main`, weekly (Mon), manual | tests on Python 3.11 and 3.12 (Ubuntu) and 3.13 (Windows), `pip check`, privacy scan of the full history |
+
+Neither tier uses secrets or the network beyond installing pinned packages. 3.11 is the minimum version (ib_async,
+schwabdev and fastapi require it). Not in CI by design: live broker or FRED calls (owner-run, Phase 5).
+Possible later additions, each needing approval: `pip-audit` for known vulnerabilities, Node page tests.
+
 ## Testing plan
 
 | Layer | How | When |
 |---|---|---|
 | Parsers and selection | Pure unit tests on dummy payloads, including bad numbers, -1/NaN/-999 markers, crossed markets | Every change (exists) |
 | Providers | Fake clients; assert request counts, batching under limits, error mapping, no text echo | Every change (exists) |
-| Read-only boundary | Allowlist tests plus **mutation checks** (widen the allowlist, remove read-only flag, confirm tests fail) | Every provider change |
+| Read-only boundary | Allowlist tests, a static scan that no backend file mentions order, account or position calls, plus **mutation checks** (widen the allowlist, remove read-only flag, confirm tests fail) | Every provider change |
 | Local API | FastAPI `TestClient`: loopback host check, exact-origin CORS, error status codes | Every change (exists) |
 | Page | Manual check against `--demo` for each source and benchmark combination; add automated JS tests once Node or a browser harness is approved | Every page change |
 | Live smoke (owner-run) | The Phase 5 checklist, run on demand, never in CI | Before a release and after any broker API change |
