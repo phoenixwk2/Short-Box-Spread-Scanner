@@ -146,5 +146,34 @@ Nothing below has been tested against the real service. Only the `demo` source h
 
 Closing this table is Phase 5 in [ROADMAP.md](../../ROADMAP.md) and needs the owner (accounts, subscriptions).
 
+## Phase 7 (partly done): backend-served page and scanner quality
+Commits: `0d63fce` (served page, budget fields), then the data-trust / costs / CSV / auto-refresh commit.
+
+Built
+- `python -m backend` now serves the page at `/` and `/index.html` (that one file only; every other path 404s), with a
+  Content-Security-Policy that allows connections only to `127.0.0.1` / `localhost`, `no-store`, `nosniff`. The page
+  detects the served-by-backend marker and starts on the local source with its own origin as the backend address.
+- Snapshots report `requests` (used by that snapshot) and `limit_per_min`; errors carry `retry_after` in the body too
+  (browsers hide `Retry-After` from other origins).
+- Page: Thin / Wide / Stale / Below SOFR flags (pure `tradeFlags`, between `trust-flags` markers), per-leg quote time
+  carried from the backend, "Costs per box" setting applied to every rate, Export CSV (all pairs, formula-safe cells),
+  429 back-off, stop after 3 failed auto-refreshes, budget note.
+- Demo provider now includes a few wide, thin and stale quotes so the flags are visible; mids are unchanged, so the
+  built-in 4.6% financing rate still holds. README screenshots recaptured (reviewed in `.privacy-reviewed`).
+- Tests: 123 total (10 new: page serving and headers, no other file served, request counts, Retry-After, demo variety).
+
+Verification of the page logic (no JS test framework here, so not repeatable in CI)
+- Headless Chrome against `--demo`: flags render, `tradeFlags` rule table, fee maths equals `rate(W, credit - fee/100)`,
+  CSV row count equals all pairs and cell escaping, 429 pause, auto-off after 3 failures but not after manual failures,
+  no console errors with the CSP. The script lived in the scratchpad and is not committed.
+
+Deviations / decisions
+- Flag thresholds are judgement calls (5 lots, 1.5 rate points natural vs mid, 15 minutes, 0.25 points below SOFR);
+  they are constants in `FLAG_RULES` and need tuning against real data (Phase 5).
+- No built-in fee tables: costs are a user input.
+
+Open
+- Page tests that live in the repo (needs Node or a headless-browser tool: owner approval).
+
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

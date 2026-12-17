@@ -11,7 +11,9 @@ from .common import filter_chain, pick_expiries, strike_window
 
 SPOT = 7550.0
 RATE = 0.046                      # the implied financing rate every synthetic box will show, before slippage
-HALF_SPREAD = 0.25
+HALF_SPREAD = 0.10
+WIDE_HALF_SPREAD = 1.0           # strikes divisible by 200 get a wide market, so the page's "Wide" flag has something to show
+STALE_MS = 45 * 60 * 1000        # every third expiry carries quotes this old, for the "Stale" flag
 
 
 def _third_friday(d: date) -> bool:
@@ -27,9 +29,11 @@ def _expiries(today: date, horizon: int = 220) -> list[tuple[str, int]]:
     return out
 
 
-def _quote(symbol: str, mid: float, now_ms: int) -> OptionQuote:
-    mid = max(mid, 0.5)
-    return OptionQuote(symbol, round(mid - HALF_SPREAD, 2), round(mid + HALF_SPREAD, 2), 10, 10, 100, 1000, now_ms)
+def _quote(symbol: str, mid: float, quote_ms: int, strike: float) -> OptionQuote:
+    mid = max(mid, 1.5)
+    half = WIDE_HALF_SPREAD if strike % 200 == 0 else HALF_SPREAD
+    size = 2 if strike % 150 == 0 and strike % 200 != 0 else 10         # a few thin strikes, for the "Thin" flag
+    return OptionQuote(symbol, round(mid - half, 2), round(mid + half, 2), size, size, 100, 1000, quote_ms)
 
 
 class DemoProvider:
@@ -47,7 +51,8 @@ class DemoProvider:
         now = self._now_ms()
         lo, hi = strike_window(req, SPOT)
         chains = []
-        for day, dte in pick_expiries(_expiries(self._today or date.today()), req):
+        for i, (day, dte) in enumerate(pick_expiries(_expiries(self._today or date.today()), req)):
+            quote_ms = max(0, now - STALE_MS) if i % 3 == 2 else now
             df = math.exp(-RATE * dte / 365)
             for root in req.roots:
                 if root == "SPX" and not _third_friday(date.fromisoformat(day)):
@@ -58,8 +63,8 @@ class DemoProvider:
                     put = 30.0 + max(0.0, k - SPOT)            # arbitrary shape; parity below fixes the call
                     call = put + SPOT - k * df                 # C - P = S - K * exp(-r T)
                     tag = f"{root:<6}{day[2:4]}{day[5:7]}{day[8:10]}"
-                    rows.append(StrikeRow(k, _quote(f"{tag}C{int(k * 1000):08d}", call, now),
-                                          _quote(f"{tag}P{int(k * 1000):08d}", put, now)))
+                    rows.append(StrikeRow(k, _quote(f"{tag}C{int(k * 1000):08d}", call, quote_ms, k),
+                                          _quote(f"{tag}P{int(k * 1000):08d}", put, quote_ms, k)))
                     k += 5.0
                 kept = filter_chain(ExpiryChain(root, SETTLE[root], day, dte, rows), req, lo, hi)
                 if kept:

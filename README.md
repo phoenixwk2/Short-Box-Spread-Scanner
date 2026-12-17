@@ -52,7 +52,13 @@ What does leave your machine, so you know exactly:
 - Pricing: slippage off mid, optional round-down to tick, annual or simple rate basis
 - Benchmarks: SOFR, 3m / 6m T-bill and 1y Treasury from FRED, with SOFR override, act/360 to act/365 adjustment and an
   optional "within ± X% of SOFR" band
-- Per-spread refresh, auto-refresh (1 or 5 minutes), light and dark theme
+- Data checks on every pair: **Thin** (smallest leg under 5 lots), **Wide** (natural side is more than 1.5 rate points
+  worse than mid), **Stale** (oldest leg quote over 15 minutes old) and **Below SOFR** (a rate under SOFR is unusual for a
+  box, so check the quotes). Each flag explains itself on the card.
+- Costs: enter your commissions and fees per box and every rate is shown after them
+- **Export CSV** of all matching pairs (not only the rows shown), with the data source and time on every row
+- Per-spread refresh, light and dark theme, and auto-refresh (1 or 5 minutes) that backs off when a broker rate limit is
+  hit, turns itself off after three failed refreshes in a row, and warns if the interval would use most of the request budget
 - Shows the data source and timestamp with every result, so stale or delayed quotes are visible
 
 <p align="center">
@@ -188,15 +194,17 @@ Only `.env.example` is committed, with empty placeholders.
 ## Using the scanner
 1. Set the expiration window, spread widths and strike range under **Data**.
 2. Press **Refresh**.
-3. Tune **Pricing**: slippage, tick rounding, annual or simple rate basis, and the SOFR band.
+3. Tune **Pricing**: slippage, your costs per box, tick rounding, annual or simple rate basis, and the SOFR band.
 4. Expand a card to see the four legs, the natural-side rate, the spread to SOFR, and the ThinkorSwim order. Use the
-   small refresh button on a card to re-quote just that spread, and **Copy** to copy the order text.
+   small refresh button on a card to re-quote just that spread, and **Copy** to copy the order text. **Export CSV** saves
+   every matching pair.
 
 How the numbers are computed: [docs/how-it-works.md](docs/how-it-works.md).
 
 ## API (local backend)
 `GET /api/health`, `GET /api/snapshot` and `GET /api/benchmarks` on `127.0.0.1:8780`. Read-only, no request bodies, no
-order, account or position endpoints. Responses carry the data source and quote timestamp.
+order, account or position endpoints. Responses carry the data source and quote timestamp, plus how many broker
+requests the snapshot used against its per-minute budget. The same server also serves the page at `/` (that one file only).
 
 ## Project layout
 ```

@@ -108,6 +108,11 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
 .sell { color: var(--accent); font-weight: 600; }
 .buy { font-weight: 600; }
 .warn { color: var(--warn); }
+.flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.flag { font-size: 11.5px; line-height: 1; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); white-space: nowrap; }
+.flagnotes { margin: 0 0 8px; padding-left: 18px; }
+.flagnotes li { margin: 2px 0; }
+.listbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .empty { padding: 18px 14px; background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
 .tos { display: grid; gap: 6px; margin-top: 14px; }
 .tos .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
@@ -216,6 +221,11 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
       <label for="slip">Fill worse than mid by <output id="slipOut"></output> per box</label>
       <input type="range" id="slip" min="0" max="0.5" step="0.05">
     </div>
+    <div class="field">
+      <label for="fee">Costs per box ($, all four legs)</label>
+      <input type="number" id="fee" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="0">
+      <p class="hint">Commissions and exchange fees to open the box, in dollars. Rates are shown after this cost. Leave at 0 to ignore costs.</p>
+    </div>
     <div class="grid2">
       <div class="field">
         <label for="minSize">Minimum leg size</label>
@@ -287,7 +297,7 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
     <div class="small bmnote" id="bmStatus" role="status" aria-live="polite"></div>
   </section>
 
-  <p id="insight"></p>
+  <div class="listbar"><p id="insight"></p><button type="button" class="btn" id="csvBtn" disabled>Export CSV</button></div>
   <ol id="list"></ol>
 
   <p class="foot">Short box: sell the lower-strike call and the higher-strike put, buy the higher-strike call and the lower-strike put. You receive the credit now and owe the width at expiration. This page only reads quotes. It never places orders.</p>
@@ -296,7 +306,7 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
 <script>
 const SERVER = "Robinhood Trading";
 const DEFAULTS = { source: "claude", bmSource: "auto", backendUrl: "http://127.0.0.1:8780", chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
-  slip: 0.10, minSize: 1, basis: "eff", tickOn: false, tick: 0.1, bench: "", sort: "rate", auto: "0", sofrBand: "", sofrOverride: "", sofrAdj: true };
+  slip: 0.10, fee: 0, minSize: 1, basis: "eff", tickOn: false, tick: 0.1, bench: "", sort: "rate", auto: "0", sofrBand: "", sofrOverride: "", sofrAdj: true };
 const DATA_KEYS = ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes"];
 const MAX_ROWS = 60;
 
@@ -738,7 +748,7 @@ function localBase() {
 function legArr(q) {
   if (!q) return null;
   const n = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
-  const a = [Number(q.bid), Number(q.ask), Number(q.bid_size || 0), Number(q.ask_size || 0), n(q.volume), n(q.open_interest)];
+  const a = [Number(q.bid), Number(q.ask), Number(q.bid_size || 0), Number(q.ask_size || 0), n(q.volume), n(q.open_interest), n(q.quote_time_ms)];
   return a[0] > 0 && a[1] > 0 && a[1] >= a[0] ? a : null;
 }
 function backendToSnap(d, params) {
@@ -771,6 +781,7 @@ async function localGet(path, query) {
   if (!res.ok) {
     const err = new Error((body && body.error) || "The backend answered HTTP " + res.status + ".");
     err.status = res.status;
+    err.retryAfter = body && Number(body.retry_after) > 0 ? Number(body.retry_after) : 0;
     throw err;
   }
   return body;
@@ -785,8 +796,17 @@ function explainLocal(e) {
   }
   return (e && e.message) || String(e);
 }
+let pausedUntil = 0, autoFails = 0, fromAuto = false, lastBudget = null;
+function budgetNote() {
+  if (!lastBudget || !lastBudget.limit) return "";
+  let t = " Request budget: " + lastBudget.used + " of " + lastBudget.limit + " per minute used by this refresh.";
+  const s = Number(prefs.auto);
+  if (s > 0 && lastBudget.used * (60 / s) > 0.8 * lastBudget.limit) t += " Auto-refresh at this interval would use most of the budget; choose a longer interval or a narrower window.";
+  return t;
+}
 async function refreshLocal() {
   if (running || oneBusy) return;
+  const auto = fromAuto; fromAuto = false;
   running = true; cancelled = false;
   $("#refreshBtn").disabled = true; $("#stopBtn").disabled = false;
   const params = readDataParams();
@@ -798,12 +818,25 @@ async function refreshLocal() {
       range: params.range, mult: params.mult, strikes: params.strikes.join(",") });
     snap = backendToSnap(d, params);
     saveSnap();
+    autoFails = 0;
+    lastBudget = d.limit_per_min ? { used: Number(d.requests) || 0, limit: Number(d.limit_per_min) } : null;
     const n = snap.datasets.length;
     const w = (d.warnings || []).length ? " Notes: " + d.warnings.join("; ").replace(/\.$/, "") + "." : "";
-    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + " from " + snap.source + ". " + n + " expiration" + (n === 1 ? "" : "s") + " loaded." + w,
+    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + " from " + snap.source + ". " + n + " expiration" + (n === 1 ? "" : "s") + " loaded." + w + budgetNote(),
       (d.warnings || []).length ? "" : "ok");
   } catch (e) {
-    setStatus(explainLocal(e), cancelled ? "" : "err");
+    let msg = explainLocal(e);
+    if (!cancelled) {
+      if (e && e.status === 429) {
+        const wait = e.retryAfter || 60;
+        pausedUntil = Date.now() + wait * 1000;
+        msg += " Auto-refresh is paused for " + wait + " s.";
+      } else if (auto && ++autoFails >= 3) {
+        prefs.auto = "0"; savePrefs(); syncInputs(); setupAuto();
+        msg += " Auto-refresh was turned off after 3 failed refreshes in a row.";
+      }
+    }
+    setStatus(msg, cancelled ? "" : "err");
   } finally {
     running = false;
     $("#refreshBtn").disabled = false; $("#stopBtn").disabled = true;
@@ -928,6 +961,23 @@ async function refreshOne(idx, btn) {
 }
 
 /* ---------- computing ---------- */
+/* <trust-flags> */
+const FLAG_RULES = { thinLots: 5, wideRatePts: 0.015, staleMin: 15, belowSofr: 0.0025 };
+/* Plain checks on one spread so a rate that looks too good is explained. r: { W, size, rm, rn, rt, legTimes[], now },
+   sofr: the comparable SOFR rate or null. Returns [{ k, t, d }]. */
+function tradeFlags(r, sofr) {
+  const out = [];
+  if (r.size < FLAG_RULES.thinLots) out.push({ k: "thin", t: "Thin", d: "The smallest leg shows only " + r.size + " lot" + (r.size === 1 ? "" : "s") + ", so a larger order may not fill at these prices." });
+  if (r.rm !== null && r.rn !== null && r.rn - r.rm > FLAG_RULES.wideRatePts) out.push({ k: "wide", t: "Wide", d: "Filling at the natural side instead of mid moves the rate by " + ((r.rn - r.rm) * 100).toFixed(1) + " points, so the markets are wide." });
+  const times = (r.legTimes || []).filter((t) => Number.isFinite(t) && t > 0);
+  if (times.length && r.now) {
+    const age = (r.now - Math.min.apply(null, times)) / 60000;
+    if (age > FLAG_RULES.staleMin) out.push({ k: "stale", t: "Stale", d: "The oldest leg quote is " + Math.round(age) + " minutes old." });
+  }
+  if (sofr !== null && sofr !== undefined && r.rt !== null && r.rt < sofr - FLAG_RULES.belowSofr) out.push({ k: "cheap", t: "Below SOFR", d: "The rate is below SOFR, which is unusual for a box. Check the quotes before trusting it." });
+  return out;
+}
+/* </trust-flags> */
 function computeRows() {
   if (!snap) return [];
   const today = todayET();
@@ -935,6 +985,7 @@ function computeRows() {
   const rows = [];
   lastHidden = 0;
   const sc = sofrCompare();
+  const feeC = Math.max(0, Number(prefs.fee) || 0) / 100;      // dollars per box -> credit points
   const bandRaw = prefs.sofrBand;
   const band = bandRaw !== "" && bandRaw !== null && Number.isFinite(Number(bandRaw)) && sc !== null ? Number(bandRaw) / 100 : null;
   for (const ds of snap.datasets) {
@@ -958,10 +1009,15 @@ function computeRows() {
       if (prefs.tickOn) c = r2(Math.floor(c / prefs.tick + 1e-9) * prefs.tick);
       const size = Math.min(s1.c[2], s2.c[3], s2.p[2], s1.p[3]);
       if (size < prefs.minSize) continue;
-      const rt = rate(W, c, d, prefs.basis);
+      const cEff = r2(c - feeC);
+      const rt = rate(W, cEff, d, prefs.basis);
       if (rt === null) continue;
       if (band !== null && Math.abs(rt - sc) > band + 1e-12) { lastHidden++; continue; }
-      rows.push({ ds, d, k1, k2, W, s1, s2, mc, nat, c, size, rt, sofr: sc });
+      const rm = rate(W, r2(mc - feeC), d, prefs.basis), rn = rate(W, r2(nat - feeC), d, prefs.basis);
+      const legTimes = [s1.c[6], s2.c[6], s2.p[6], s1.p[6]];
+      const row = { ds, d, k1, k2, W, s1, s2, mc, nat, c, cEff, feeC, size, rt, rm, rn, sofr: sc };
+      row.flags = tradeFlags({ W, size, rm, rn, rt, legTimes, now: Math.max(s1.f || 0, s2.f || 0) || snap.refreshedAt }, sc);
+      rows.push(row);
     }
   }
   const s = prefs.sort;
@@ -974,8 +1030,11 @@ function computeRows() {
 }
 
 /* ---------- rendering ---------- */
+let allRows = [];
 function render() {
   renderBm();
+  allRows = [];
+  $("#csvBtn").disabled = true;
   $("#slipOut").textContent = Number(prefs.slip).toFixed(2);
   const list = $("#list"), insight = $("#insight");
   if (!snap) {
@@ -990,9 +1049,11 @@ function render() {
     list.innerHTML = '<li class="empty">No pairs match. Widen the expiration window, strike range, or SOFR band, lower the minimum leg size, or refresh.</li>';
     return;
   }
+  allRows = rows;
+  $("#csvBtn").disabled = false;
   const stale = snap.newest && snap.refreshedAt - snap.newest > 30 * 60 * 1000;
   const best = rows.slice().sort((a, b) => a.rt - b.rt)[0];
-  const bump = rate(best.W, best.c - 0.05, best.d, prefs.basis) - best.rt;
+  const bump = rate(best.W, best.cEff - 0.05, best.d, prefs.basis) - best.rt;
   insight.textContent = rows.length + " pair" + (rows.length === 1 ? "" : "s") + (rows.length > MAX_ROWS ? ", showing " + MAX_ROWS : "") +
     ". Each 0.05 of credit moves the best pair's rate about " + (bump * 100).toFixed(2) + "%." +
     (lastHidden ? " " + lastHidden + " more hidden by the SOFR filter." : "") +
@@ -1003,7 +1064,9 @@ function render() {
   lastShown = rows.slice(0, MAX_ROWS);
   list.innerHTML = lastShown.map((r, idx) => {
     const key = r.ds.chain + "|" + r.ds.exp + "|" + r.k1 + "|" + r.k2;
-    const rm = rate(r.W, r.mc, r.d, prefs.basis), rn = rate(r.W, r.nat, r.d, prefs.basis);
+    const rm = r.rm, rn = r.rn;
+    const flagChips = r.flags.length ? '<div class="flags">' + r.flags.map((f) => '<span class="flag">' + esc(f.t) + "</span>").join("") + "</div>" : "";
+    const flagNotes = r.flags.length ? '<ul class="small flagnotes">' + r.flags.map((f) => "<li><b>" + esc(f.t) + ":</b> " + esc(f.d) + "</li>").join("") + "</ul>" : "";
     let vs = "";
     if (bench !== null && !Number.isNaN(bench)) {
       const bps = Math.round((r.rt * 100 - bench) * 100);
@@ -1021,16 +1084,17 @@ function render() {
     return '<li class="pair' + (isBest ? " best" : "") + '"><details data-key="' + esc(key) + '"' + (openKeys.has(key) ? " open" : "") + '><summary><div>' +
       '<div class="strikes">' + r.k1 + " / " + r.k2 + "</div>" +
       '<div class="small">' + esc(r.ds.chain) + " " + esc(fmtExp(r.ds.exp)) + " (" + esc(r.ds.settle) + "), " + r.d + " days, " + r.W + " wide</div>" +
-      '<div class="small">Credit <b>' + money(r.c) + "</b>, mid " + money(r.mc) + ", smallest leg <b>" + r.size + "</b></div>" +
+      '<div class="small">Credit <b>' + money(r.c) + "</b>, mid " + money(r.mc) + ", smallest leg <b>" + r.size + "</b></div>" + flagChips +
       '</div><div class="rate"><div class="big">' + pct(r.rt) + '</div><div class="small">' + pct(rm) + " at mid</div>" + vs + "</div></summary>" +
       '<div class="detail"><div class="facts">' +
       "<div><span>Cash received per box</span><strong>$" + money(r.c * 100) + "</strong></div>" +
       "<div><span>Owed at expiration</span><strong>$" + money(r.W * 100) + "</strong></div>" +
-      "<div><span>Interest per box</span><strong>$" + money((r.W - r.c) * 100) + "</strong></div>" +
+      (r.feeC > 0 ? "<div><span>Costs per box</span><strong>$" + money(r.feeC * 100) + "</strong></div>" : "") +
+      "<div><span>" + (r.feeC > 0 ? "Interest incl. costs" : "Interest per box") + "</span><strong>$" + money((r.W - r.cEff) * 100) + "</strong></div>" +
       "<div><span>Box center</span><strong>" + offTxt + "</strong></div>" +
       "<div><span>Natural-side credit</span><strong>" + money(r.nat) + "</strong></div>" +
       "<div><span>Rate at natural side</span><strong>" + pct(rn) + "</strong></div>" + sofrFacts(r) + "</div>" +
-      (r.c < r.nat ? '<p class="small warn">This credit is below the natural-side credit.</p>' : "") +
+      (r.c < r.nat ? '<p class="small warn">This credit is below the natural-side credit.</p>' : "") + flagNotes +
       '<div class="legbar"><span class="small">Quotes pulled ' + esc(fmtTime(legsPulledAt(r))) + '</span><button type="button" class="iconbtn" data-refresh="' + idx + '" aria-label="Refresh this spread" title="Refresh this spread">' + REFRESH_SVG + '</button></div><div class="small rmsg" role="status" aria-live="polite"></div>' +
       '<table><thead><tr><th>Action</th><th>Leg</th><th class="num">Volume</th><th class="num">Open Int.</th><th class="num">Price</th><th class="num">Size</th></tr></thead><tbody>' +
       legs.map((l) => '<tr><td class="' + l[4] + '">' + l[0] + "</td><td>" + l[1] + '</td><td class="num">' + fmtInt(l[5]) + '</td><td class="num">' + fmtInt(l[6]) + '</td><td class="num">' + money(l[2]) + '</td><td class="num">' + l[3] + "</td></tr>").join("") +
@@ -1047,9 +1111,47 @@ function updateStale() {
   el.hidden = same;
 }
 
+/* ---------- CSV export ---------- */
+function csvCell(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;          // keep spreadsheets from running a cell as a formula
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function rowsToCsv(rows) {
+  const head = ["source", "pulled_at", "rate_basis", "chain", "settlement", "expiry", "days", "low_strike", "high_strike", "width",
+    "credit", "mid_credit", "natural_credit", "costs_per_box_usd", "rate_pct", "rate_at_mid_pct", "rate_at_natural_pct",
+    "spread_to_sofr_bps", "smallest_leg", "flags"];
+  const out = [head.join(",")];
+  const p = (x) => (x === null || x === undefined ? null : Math.round(x * 1e6) / 1e4);     // fraction -> percent, 4 decimals
+  for (const r of rows) {
+    out.push([snap.source || "", new Date(snap.refreshedAt).toISOString(), prefs.basis === "simple" ? "simple" : "annual",
+      r.ds.chain, r.ds.settle, r.ds.exp, r.d, r.k1, r.k2, r.W, r.c, r.mc, r.nat, Math.round(r.feeC * 1e4) / 100,
+      p(r.rt), p(r.rm), p(r.rn), r.sofr === null ? null : Math.round((r.rt - r.sofr) * 1e6) / 100, r.size,
+      r.flags.map((f) => f.t).join("; ")].map(csvCell).join(","));
+  }
+  return out.join("\r\n") + "\r\n";
+}
+$("#csvBtn").addEventListener("click", () => {
+  if (!snap || !allRows.length) return;
+  try {
+    const blob = new Blob([rowsToCsv(allRows)], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "short-box-" + String(snap.source || "scan").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() + "-" + todayET() + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    setStatus("Exported " + allRows.length + " pair" + (allRows.length === 1 ? "" : "s") + " to CSV (all matching pairs, not only the " + MAX_ROWS + " shown).", "ok");
+  } catch (e) {
+    setStatus("This view blocked the download. Open the page from the local backend to export.", "err");
+  }
+});
+
 /* ---------- controls ---------- */
 function syncInputs() {
   for (const k of ["source", "bmSource", "backendUrl", "chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
+  $("#fee").value = prefs.fee ? prefs.fee : "";
   $("#slip").value = prefs.slip;
   $("#tickOn").checked = !!prefs.tickOn;
   $("#sofrAdj").checked = !!prefs.sofrAdj;
@@ -1069,7 +1171,7 @@ function bind(id, key, kind) {
   });
 }
 [["backendUrl", "backendUrl"], ["chain", "chain"], ["widths", "widths"], ["strikes", "strikes"], ["sort", "sort"], ["auto", "auto"], ["bench", "bench"]].forEach((a) => bind(a[0], a[1]));
-[["dteMin", "dteMin"], ["dteMax", "dteMax"], ["range", "range"], ["mult", "mult"], ["slip", "slip"], ["minSize", "minSize"], ["tick", "tick"]].forEach((a) => bind(a[0], a[1], "num"));
+[["dteMin", "dteMin"], ["dteMax", "dteMax"], ["range", "range"], ["mult", "mult"], ["slip", "slip"], ["fee", "fee"], ["minSize", "minSize"], ["tick", "tick"]].forEach((a) => bind(a[0], a[1], "num"));
 $("#tickOn").addEventListener("change", (e) => { prefs.tickOn = e.target.checked; savePrefs(); render(); });
 bind("sofrBand", "sofrBand");
 bind("sofrOverride", "sofrOverride");
@@ -1096,7 +1198,12 @@ $("#source").addEventListener("change", (e) => { prefs.source = e.target.value; 
 function setupAuto() {
   if (timer) { clearInterval(timer); timer = null; }
   const s = Number(prefs.auto);
-  if (s > 0) timer = setInterval(() => { if (!running && !document.hidden && canFetch()) refresh(); }, s * 1000);
+  if (s > 0) timer = setInterval(() => {
+    if (running || document.hidden || !canFetch() || Date.now() < pausedUntil) return;
+    fromAuto = true;
+    refresh();
+    fromAuto = false;                       // the claude.ai path does not read it
+  }, s * 1000);
 }
 
 let mcpReady = false;      // the connector check at startup has finished

@@ -102,3 +102,14 @@ def test_filter_chain_returns_none_when_nothing_matches():
     snap = demo().fetch_snapshot(SnapshotRequest(dte_min=90, dte_max=130))
     ch = snap.chains[0]
     assert filter_chain(ch, SnapshotRequest(strikes=(1.0,)), 0, 10) is None
+
+
+def test_demo_includes_wide_thin_and_stale_quotes_for_the_page_flags():
+    now = 10_000_000_000
+    snap = DemoProvider(today=TODAY, now_ms=lambda: now).fetch_snapshot(SnapshotRequest(dte_min=1, dte_max=200, range_pts=400))
+    quotes = [q for c in snap.chains for r in c.strikes for q in (r.call, r.put) if q]
+    assert all(q.bid > 0 and q.ask > q.bid for q in quotes)
+    assert any(q.ask - q.bid > 1.5 for q in quotes), "no wide market"
+    assert any(q.bid_size == 2 for q in quotes), "no thin market"
+    assert any(now - q.quote_time_ms >= 45 * 60 * 1000 for q in quotes), "no stale quote"
+    assert any(q.quote_time_ms == now for q in quotes)
