@@ -8,7 +8,7 @@ Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS
   benchmark source (FRED MCP or FRED API through the backend).
 - Backend (`python -m backend`, 127.0.0.1 only): providers `schwab`, `ibkr`, `demo`; `/api/health`, `/api/snapshot`,
   `/api/benchmarks`.
-- 123 tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
+- 123 Python tests and 22 page (Node) tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
 - Repo is public (MIT). Secret scanning, push protection, private vulnerability reporting, Dependabot alerts and
   security updates are on.
 - **The broker and rate connections are untested against the real services.** No live call has ever been made to
@@ -53,17 +53,16 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 - ~~Serve `index.html` from the backend~~ Done: `python -m backend` serves the page at `/` (one file, with a CSP that
   confines it to this machine).
 
-## Phase 7: scanner quality (mostly done; page tests still open)
+## Phase 7: scanner quality (done)
 - ~~**Data trust**~~ Done: per-pair flags Thin, Wide, Stale and Below SOFR, each with an explanation on the card.
   Crossed markets are already dropped by the providers and one-sided quotes by the page. Staleness uses per-leg quote
   times, which only the local backend supplies (the claude.ai path has no times, so no Stale flag there).
 - ~~**Cost realism**~~ Partly done: a "Costs per box" setting puts every rate after your commissions and fees. Not done:
   a built-in fee table per broker (deliberately left out, since fees change and differ per account), and a more
   prominent early-exercise note (SPX is European-style, which is why these are used).
-- **Page tests**: there is no Node here. Either install Node and add JS unit tests for the pure mapping and the
-  rate maths, or add a headless-browser smoke test. Needs approval as a new dependency or tool. Until then the page
-  logic (flag rules, costs, CSV, auto-refresh back-off) was checked by a throwaway headless-Chrome script, not by a
-  test that lives in the repo.
+- ~~**Page tests**~~ Done: `tests/js/page.test.mjs` runs the page's own inline script in a Node `vm` with a fake DOM
+  (built-in `node:test`, no packages): rate maths, loopback-only backend address, backend mapping, row building, costs,
+  flags, CSV, render, 429 back-off and the auto-refresh timer. Mutation-checked.
 - ~~**Export**~~ Done: Export CSV of all matching pairs; order strings stay copy-only text.
 - ~~**Auto-refresh budget**~~ Done: snapshots report requests used against the per-minute budget; the page honours
   Retry-After, pauses auto-refresh after a 429, stops it after three failed refreshes, and warns when an interval
@@ -79,12 +78,12 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 ## CI tiers
 | Tier | Runs on | What |
 |---|---|---|
-| critical | every push to any branch, every PR | privacy shape rules on the tree, full test suite (Python 3.13, Ubuntu). About a minute |
-| extended | PRs, pushes to `main`, weekly (Mon), manual | tests on Python 3.11 and 3.12 (Ubuntu) and 3.13 (Windows), `pip check`, privacy scan of the full history |
+| critical | every push to any branch, every PR | privacy shape rules on the tree, Python tests (3.13, Ubuntu), page tests (Node 22). About a minute |
+| extended | PRs, pushes to `main`, weekly (Mon), manual | Python and page tests on Python 3.11 and 3.12 (Ubuntu) and 3.13 (Windows), `pip check`, privacy scan of the full history |
 
 Neither tier uses secrets or the network beyond installing pinned packages. 3.11 is the minimum version (ib_async,
 schwabdev and fastapi require it). Not in CI by design: live broker or FRED calls (owner-run, Phase 5).
-Possible later additions, each needing approval: `pip-audit` for known vulnerabilities, Node page tests.
+Possible later addition, needing approval: `pip-audit` for known vulnerabilities.
 
 ## Testing plan
 
@@ -108,6 +107,5 @@ prices); one mutation check per safety property; a live finding is not "fixed" u
 - Scope creep into trading: any request for order placement, even "one click", is out of scope by design.
 
 ## Open decisions for the owner
-- Whether to add Node (page tests) or a headless-browser harness.
 - Whether the page should be served by the backend.
 - Which extra providers, if any, are worth supporting.

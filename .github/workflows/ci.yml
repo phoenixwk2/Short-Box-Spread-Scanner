@@ -2,7 +2,7 @@
 # The private digest list (local/privacy-guard.txt) stays on your machine, so CI runs the shape rules only.
 #
 # Two tiers, to keep Actions minutes low:
-#   critical  every push to any branch and every PR: privacy shape rules + the full test suite on one Python (~1 min)
+#   critical  every push to any branch and every PR: privacy shape rules + the Python and page (Node) test suites (~1 min)
 #   extended  PRs, pushes to main, weekly, and manual runs: other Python versions, Windows, dependency check,
 #             full-history privacy scan
 name: CI
@@ -26,7 +26,7 @@ env:
 
 jobs:
   critical:
-    name: Critical (privacy shape rules + all tests, Python 3.13)
+    name: Critical (privacy shape rules + Python and page tests)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -42,6 +42,10 @@ jobs:
       - run: python scripts/privacy_guard.py --tree --no-private
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"          # only for the built-in `node --test` runner; no npm packages are installed
+      - run: node --test tests/js/page.test.mjs
 
   extended-tests:
     name: Extended tests (${{ matrix.os }}, Python ${{ matrix.python }})
@@ -68,6 +72,10 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: pip check
       - run: python -m pytest
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"          # only for the built-in `node --test` runner; no npm packages are installed
+      - run: node --test tests/js/page.test.mjs
 
   extended-privacy:
     name: Extended privacy (full history, shape rules)

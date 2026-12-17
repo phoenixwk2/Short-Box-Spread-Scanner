@@ -146,7 +146,7 @@ Nothing below has been tested against the real service. Only the `demo` source h
 
 Closing this table is Phase 5 in [ROADMAP.md](../../ROADMAP.md) and needs the owner (accounts, subscriptions).
 
-## Phase 7 (partly done): backend-served page and scanner quality
+## Phase 7: backend-served page and scanner quality (done)
 Commits: `0d63fce` (served page, budget fields), then the data-trust / costs / CSV / auto-refresh commit.
 
 Built
@@ -172,8 +172,20 @@ Deviations / decisions
   they are constants in `FLAG_RULES` and need tuning against real data (Phase 5).
 - No built-in fee tables: costs are a user input.
 
+Page tests (added after the owner approved Node; Node 26 was already installed, so nothing new was installed)
+- `tests/js/page.test.mjs` + `tests/js/load-page.mjs`: loads the real inline script of `index.html` into a `vm` context with a
+  permissive fake DOM, fake clock (Mon 4 Jan 2027), no network, and hand-run timers. Built-in `node:test`; no npm
+  packages, no `package.json`. 22 tests: rate maths, loopback-only backend address (including userinfo tricks that put a local
+  host name before an at-sign), backend-to-page mapping, row building and the order string, slippage, costs, size and SOFR-band filters,
+  flag thresholds, CSV escaping, render output, 429 pause, auto-refresh timer, 3-failure stop, budget note, no
+  third-party URLs.
+- Mutation checks, each failing a test: loopback check removed, thin flag removed, costs ignored, CSV formula guard
+  removed, back-off ignored, 3-failure stop removed. (The back-off one was first NOT caught; added the timer test.)
+- CI: `actions/setup-node` v7.2.0 (SHA-pinned) plus `node --test` in the critical job and the extended matrix.
+  Written for Node 22 but only run locally on Node 26: the first CI run is the real check.
+
 Open
-- Page tests that live in the repo (needs Node or a headless-browser tool: owner approval).
+- None for Phase 7 beyond tuning the flag thresholds on real data (Phase 5).
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

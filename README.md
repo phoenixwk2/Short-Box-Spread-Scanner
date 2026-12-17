@@ -97,7 +97,8 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest
 ```
-`pytest` should end with "passed". It uses dummy data only and makes no network calls. On macOS or Linux use
+`pytest` should end with "passed". It uses dummy data only and makes no network calls. The page has its own tests too,
+if you have [Node](https://nodejs.org/) 20 or newer (nothing to install; no packages): `node --test tests/js/page.test.mjs`. On macOS or Linux use
 `.venv/bin/python` in place of `.venv\Scripts\python`.
 
 Optional but recommended if you plan to commit changes: turn on the privacy hook with
