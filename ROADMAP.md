@@ -25,7 +25,7 @@ phase, never pushed by the assistant; run `scripts/privacy_guard.py --staged` fi
 Goal: turn the "unverified" list into facts. Needs the owner, because it touches real accounts or paper accounts.
 Nothing here is automated by the assistant.
 
-1. **IBKR paper**: Gateway on paper (port 4002) with OPRA and CBOE index data, Read-Only API ticked.
+1. **IBKR paper** (step-by-step: [docs/dev/IBKR_PAPER_CHECKLIST.md](docs/dev/IBKR_PAPER_CHECKLIST.md)): Gateway on paper (port 4002) with OPRA and CBOE index data, Read-Only API ticked.
    Run `python -m backend`, call `/api/health` then `/api/snapshot?...` for one expiry. Report: errors, row counts,
    data-type warning, timing. Then verify the IBKR items in PROGRESS.md (SPX plus SPXW parameters, settlement
    mapping, ~90-contract snapshots, delayed data, reconnect after Gateway's daily re-login).
