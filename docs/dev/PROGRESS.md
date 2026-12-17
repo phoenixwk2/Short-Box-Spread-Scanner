@@ -29,7 +29,7 @@ Open questions
 - Where should the page talk to the backend (separate port with CORS now; or serve `index.html` from the backend later)?
 
 ## Phase 2: page data-source switch (done)
-Commit: pending.
+Commit: `9b8241b`.
 
 Built
 - `index.html`: *Data source* selector (claude.ai connectors | local backend), backend address field (loopback only:
