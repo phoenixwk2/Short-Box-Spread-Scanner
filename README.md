@@ -42,6 +42,8 @@ Opened as a plain local file, the page renders but cannot fetch data.
 ```
 index.html          the whole app (HTML, CSS, JS)
 docs/               how the math and data flow work
+scripts/            privacy_guard.py: blocks account data from commits and pushes
+.githooks/          pre-commit and pre-push hooks that run the guard
 .env.example        placeholder; the app needs no keys
 SECURITY.md         secrets and data-handling notes
 ```
@@ -50,6 +52,20 @@ SECURITY.md         secrets and data-handling notes
 There are none. Access is granted through claude.ai connectors, so no API
 keys live in the repo. `.gitignore` still blocks `.env`, key files and
 exports. See [SECURITY.md](SECURITY.md).
+
+## Privacy guard
+A git hook scans every commit and push for account data (account numbers,
+emails, balances, unreviewed images). After cloning, enable it once:
+
+```
+git config core.hooksPath .githooks
+python scripts/privacy_guard.py --add
+```
+
+`--add` asks for each private value with hidden input and stores only its
+SHA-256 digest in `local/privacy-guard.txt`, which is git-ignored and stays on
+your machine. CI runs the shape rules only, since it has no private list.
+Never bypass the hooks with `--no-verify`.
 
 ## Docs
 [How it works](docs/how-it-works.md): the trade, rate formulas, data flow.
