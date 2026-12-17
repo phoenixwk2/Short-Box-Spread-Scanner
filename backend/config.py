@@ -45,3 +45,25 @@ def allowed_origins() -> list[str]:
     load_env()
     raw = os.environ.get("SBS_ALLOWED_ORIGINS") or DEFAULT_ORIGINS
     return [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+
+
+def ibkr_host() -> str:
+    load_env()
+    return (os.environ.get("IBKR_HOST") or "127.0.0.1").strip()
+
+
+def ibkr_port() -> int:
+    """Default 4002 = IB Gateway paper. Live is 4001 (Gateway) or 7496 (TWS); paper TWS is 7497."""
+    load_env()
+    try:
+        return int(os.environ.get("IBKR_PORT") or 4002)
+    except ValueError:
+        return 4002
+
+
+def ibkr_client_id() -> int:
+    load_env()
+    try:
+        return int(os.environ.get("IBKR_CLIENT_ID") or 17)
+    except ValueError:
+        return 17

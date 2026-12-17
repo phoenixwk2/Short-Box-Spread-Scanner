@@ -32,10 +32,18 @@ artifact) with these connectors enabled:
 
 Opened as a plain local file, the page renders but cannot fetch data.
 
-## Local backend (Schwab)
+## Local backend (Schwab or Interactive Brokers)
 An optional, read-only backend serves the same quotes from a broker API instead of the claude.ai
 connectors. Phase 1 supports **Schwab** through [Schwabdev](https://github.com/tylerebowers/Schwabdev);
-pick **Local backend** under *Data source* on the page to use it.
+**Interactive Brokers** is supported through [ib_async](https://github.com/ib-api-reloaded/ib_async); pick **Local backend**
+under *Data source* on the page to use either.
+
+### Interactive Brokers (`SBS_PROVIDER=ibkr`)
+Run TWS or IB Gateway on the same machine, logged in, with *API -> Settings -> Enable ActiveX and Socket Clients*
+ticked and **Read-Only API left ticked**. Set `IBKR_PORT` in `.env` (see `.env.example`); no keys are needed. The
+backend connects read-only, requests no account data, and accepts only a loopback host. Real-time SPX options need
+IBKR's OPRA and CBOE index subscriptions, otherwise quotes may come back delayed (the page shows a warning) or empty.
+Open interest is not available from IBKR snapshots, so it is blank.
 
 ```powershell
 python -m venv .venv

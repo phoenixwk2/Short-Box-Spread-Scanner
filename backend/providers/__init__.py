@@ -9,7 +9,10 @@ def get_provider(name: str) -> QuoteProvider:
     if name == "schwab":
         from .schwab.provider import SchwabProvider
         return SchwabProvider()
+    if name == "ibkr":
+        from .ibkr.provider import IbkrProvider
+        return IbkrProvider()
     if name == "demo":
         from .demo import DemoProvider
         return DemoProvider()
-    raise NotConfigured(f"Unknown provider {name!r}. Available: schwab, demo.")
+    raise NotConfigured(f"Unknown provider {name!r}. Available: schwab, ibkr, demo.")

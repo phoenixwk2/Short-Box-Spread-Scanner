@@ -83,5 +83,35 @@ Follow-up (same phase): independent benchmark source
 Unverified (no live FRED call was made by the assistant)
 - FRED response shape (`observations[].date/value`, `.` for missing) is from FRED's documentation, not a live check.
 
+## Phase 4: IBKR provider (code done, never run against IBKR)
+Commits: `8625bfb` (research note, [IBKR_RESEARCH.md](IBKR_RESEARCH.md)), then the provider commit.
+
+Built
+- `backend/providers/ibkr/`: `client.py` (allowlist of `index_price`, `option_params`, `option_quotes`; connects with
+  `readonly=True` and startup fetches off, so positions/orders/account updates are never requested; loopback host only;
+  private asyncio loop thread), `parse.py` (pure; -1/NaN to None, crossed quotes dropped), `provider.py` (batches of
+  at most 45 strikes = 90 contracts under IBKR's 100-line default, rate limiter, no text echo, delayed-data warning).
+- `SBS_PROVIDER=ibkr`, `IBKR_HOST/PORT/CLIENT_ID` (default port 4002 = Gateway paper), README, NOTICE, page label.
+- `common.select_strikes` added so only wanted strikes are requested.
+- Dependency: `ib_async==3.1.0` (BSD-2-Clause), approved by the owner; imports and runs on Python 3.13.5.
+- Tests: 111 total (27 new), fakes only. Mutation checks: adding `positions` to the allowlist, and dropping
+  `readonly=True` / the startup-fetch switch-off, both fail tests.
+
+Deviations
+- Open interest is None: it needs a streaming generic tick, and snapshots reject generic ticks.
+- Found while reading ib_async: `connect` fetches positions, orders and account updates by default; disabled here.
+
+Unverified (no connection to TWS/Gateway was ever made)
+- Whether `reqSecDefOptParams("SPX", "", "IND", conId)` returns both SPX and SPXW trading classes, and the
+  `tradingClass` to settlement (AM/PM) mapping.
+- Option contract qualification with `exchange="SMART"`, `tradingClass`, multiplier "100", and the snapshot flow
+  (`reqTickersAsync`) for ~45 strikes x 2 at a time, including timing against the 25 s call timeout.
+- Whether delayed data is served for SPX/SPXW through the API without subscriptions.
+- `marketDataType` on snapshot tickers, and `Ticker.time` timezone (assumed to be tz-aware).
+- Gateway's daily re-login behaviour: the provider reconnects when `isConnected()` is false but this is untested.
+
+Open questions
+- Does the owner have an IBKR paper account with OPRA and CBOE index data for a first real run?
+
 ## Next
-- Phase 4: IBKR provider (SDK research first).
+- Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

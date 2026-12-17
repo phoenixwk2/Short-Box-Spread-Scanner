@@ -11,5 +11,9 @@ no order, account or streaming code, and no key material in any output.
 Schwab OAuth and REST access use **Schwabdev** by Tyler Bowers (https://github.com/tylerebowers/Schwabdev),
 MIT License. It is a dependency (`requirements.txt`), not copied code.
 
+## ib_async (BSD-2-Clause)
+IBKR access uses **ib_async** (https://github.com/ib-api-reloaded/ib_async), BSD 2-Clause License. It is a
+dependency (`requirements.txt`), not copied code.
+
 ## Not affiliated
-This is a personal project. It is not affiliated with, endorsed by or supported by Charles Schwab & Co.
+This is a personal project. It is not affiliated with, endorsed by or supported by Charles Schwab & Co. or Interactive Brokers.

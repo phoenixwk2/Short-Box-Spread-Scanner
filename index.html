@@ -129,7 +129,7 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
         <label for="source">Data source</label>
         <select id="source">
           <option value="claude">claude.ai connectors (Robinhood)</option>
-          <option value="local">Local backend (Schwab)</option>
+          <option value="local">Local backend (Schwab / IBKR)</option>
         </select>
       </div>
       <div class="field" id="urlField" hidden>
@@ -716,7 +716,7 @@ function renderBm() {
 
 /* ---------- local backend (Schwab, or demo data) ---------- */
 /* <local-source> */
-const SOURCE_LABELS = { schwab: "Schwab", demo: "Demo (synthetic data)" };
+const SOURCE_LABELS = { schwab: "Schwab", ibkr: "Interactive Brokers", demo: "Demo (synthetic data)" };
 function localBase() {
   let u;
   try { u = new URL(String(prefs.backendUrl || "").trim()); } catch (e) { throw new Error("The backend address is not a valid URL."); }

@@ -38,3 +38,9 @@ def filter_chain(ch: ExpiryChain, req: SnapshotRequest, lo: float, hi: float) ->
         and (r.strike in req.strikes if req.strikes else _keep_multiple(r.strike, req.multiple))
         and r.call is not None and r.put is not None]
     return ExpiryChain(ch.root, ch.settle, ch.expiry, ch.dte, rows) if rows else None
+
+
+def select_strikes(strikes: list[float], req: SnapshotRequest, lo: float, hi: float) -> list[float]:
+    """Listed strikes inside the window that match the strike rule (used to avoid requesting quotes we would drop)."""
+    return sorted(k for k in set(strikes)
+                  if lo <= k <= hi and (k in req.strikes if req.strikes else _keep_multiple(k, req.multiple)))

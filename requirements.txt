@@ -5,3 +5,4 @@ uvicorn==0.55.0
 python-dotenv==1.2.4
 certifi==2026.11.20      # CA trust bundle
 requests==2.34.2         # FRED benchmarks (also a schwabdev dependency)
+ib_async==3.1.0        # IBKR TWS/Gateway socket client, https://github.com/ib-api-reloaded/ib_async (BSD-2-Clause)
