@@ -4,6 +4,7 @@ Quotes are per option, per unit, as the broker reports them. A missing value is 
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import asdict, dataclass, field
 
 ROOTS = ("SPX", "SPXW")                 # SPX = AM-settled monthlies, SPXW = PM-settled weeklies and quarterlies
@@ -69,6 +70,7 @@ class SnapshotRequest:
     range_pts: float = 150.0            # strikes within this many SPX points of the index level
     multiple: float = 25.0              # keep strikes divisible by this (0 = all)
     strikes: tuple[float, ...] = ()     # specific strikes; when set, replaces the range
+    expiry: str = ""                    # one YYYY-MM-DD; when set, replaces the DTE window
 
     def validate(self) -> "SnapshotRequest":
         if not self.roots or any(r not in ROOTS for r in self.roots):
@@ -79,6 +81,8 @@ class SnapshotRequest:
                 raise RequestError(f"{name} must be between {lo} and {hi}")
         if self.dte_min > self.dte_max:
             raise RequestError("dte_min must not exceed dte_max")
+        if self.expiry and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.expiry):
+            raise RequestError("expiry must be YYYY-MM-DD")
         if len(self.strikes) > 60:
             raise RequestError("at most 60 specific strikes")
         if any((not math.isfinite(k)) or k <= 0 or k > 100000 for k in self.strikes):

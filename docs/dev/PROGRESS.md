@@ -28,6 +28,30 @@ Open questions
 - No `LICENSE` file yet. ThinkDesk is MIT; pick a license before making the repo public.
 - Where should the page talk to the backend (separate port with CORS now; or serve `index.html` from the backend later)?
 
+## Phase 2: page data-source switch (done)
+Commit: pending.
+
+Built
+- `index.html`: *Data source* selector (claude.ai connectors | local backend), backend address field (loopback only:
+  `http://127.0.0.1` or `http://localhost`, anything else is refused before a request is made), `refreshLocal`,
+  `refreshOneLocal`, `backendToSnap` (the pure mapping, between `<local-source>` markers), Stop aborts the fetch.
+- The snapshot now carries `source` and the page shows "Source: ..." next to the SPX level and timestamp.
+- Backend: `expiry` query param (one expiry, for the per-spread refresh), shared selection helpers in
+  `providers/common.py`, and a synthetic `demo` provider (`python -m backend --demo`) whose boxes price at about 4.6%.
+- Tests: 70 total (10 new). Checked in the browser against `--demo`: full refresh, per-spread refresh, SPX+SPXW
+  (AM/PM and the `[AM]` ThinkorSwim string), non-loopback URL refused, backend-down message, claude mode unchanged.
+
+Deviations
+- No JS unit tests: there is no Node in this environment. The mapping was checked in the browser instead; it is
+  isolated between `<local-source>` markers so a Node test can load it later.
+- Fixed a CSS bug found on the way: `.field { display: grid }` overrode `hidden`; added a global `[hidden]` rule.
+- Local-mode snapshots have no Robinhood instrument ids, so switching back to claude mode resolves them on demand.
+
+Open questions
+- Benchmarks (SOFR, T-bills) still come only from the claude.ai FRED connector. Add a backend `/api/benchmarks`
+  (FRED needs its own free API key) so local mode is fully standalone?
+- claude.ai artifact sandboxes probably block calls to 127.0.0.1, so local mode is meant for the page served locally.
+  Unverified.
+
 ## Next
-- Phase 2: page-side provider switch (claude.ai connectors vs local backend) and mapping `Snapshot` to the page's data shape.
 - Phase 3: IBKR provider (SDK research first).

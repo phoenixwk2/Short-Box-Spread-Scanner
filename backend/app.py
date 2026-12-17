@@ -68,12 +68,13 @@ def create_app(provider_factory=None, allowed_origins: list[str] | None = None) 
 
     @app.get("/api/snapshot")
     def snapshot(chain: str = Query("SPXW"), dteMin: int = Query(90), dteMax: int = Query(130),
-                 range: float = Query(150), mult: float = Query(25), strikes: str = Query("")):
+                 range: float = Query(150), mult: float = Query(25), strikes: str = Query(""),
+                 expiry: str = Query("")):
         roots = CHAINS.get(chain.upper())
         if roots is None:
             raise RequestError("chain must be SPX, SPXW or BOTH")
         req = SnapshotRequest(roots=roots, dte_min=dteMin, dte_max=dteMax, range_pts=range, multiple=mult,
-                              strikes=_parse_strikes(strikes)).validate()
+                              strikes=_parse_strikes(strikes), expiry=expiry).validate()
         return provider().fetch_snapshot(req).to_dict()
 
     return app

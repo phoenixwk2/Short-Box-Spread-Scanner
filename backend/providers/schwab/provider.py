@@ -10,18 +10,13 @@ from ...errors import AuthExpired, NotConfigured, ProviderError
 from ...models import ExpiryChain, Snapshot, SnapshotRequest
 from ...ratelimit import RateLimiter
 from ...redact import redact
+from ..common import filter_chain, pick_expiries, strike_count, strike_window
 from . import client as schwab_client
 from .parse import parse_chain, parse_expirations, parse_spot
 
 log = logging.getLogger("backend.schwab")
 
 SYMBOL = "$SPX"                 # Schwab's index symbol: SPX and SPXW options both hang off it
-STRIKE_STEP = 5.0               # SPX's finest listed spacing
-MAX_STRIKE_COUNT = 500
-
-
-def _keep_multiple(k: float, m: float) -> bool:
-    return m <= 0 or abs(k / m - round(k / m)) < 1e-9
 
 
 class SchwabProvider:
@@ -87,16 +82,14 @@ class SchwabProvider:
         if not spot:
             raise ProviderError("Schwab returned no SPX level.", status=502)
 
-        if req.strikes:
-            lo, hi = min(req.strikes), max(req.strikes)
-        else:
-            lo, hi = spot - req.range_pts, spot + req.range_pts
-        count = min(MAX_STRIKE_COUNT, math.ceil(max(abs(spot - lo), abs(hi - spot)) / STRIKE_STEP) + 1)
+        lo, hi = strike_window(req, spot)
+        count = strike_count(spot, lo, hi)
 
         exps = parse_expirations(self._call("expirations", lambda c: c.option_expiration_chain(SYMBOL)))
-        targets = [(d, dte) for d, dte in exps if max(1, req.dte_min) <= dte <= req.dte_max]
+        targets = pick_expiries(exps, req)
         if not targets:
-            raise ProviderError(f"No expirations fall between {req.dte_min} and {req.dte_max} days.", status=404)
+            what = req.expiry or f"between {req.dte_min} and {req.dte_max} days"
+            raise ProviderError(f"No expiration matches {what}.", status=404)
 
         chains: list[ExpiryChain] = []
         warnings: list[str] = []
@@ -111,11 +104,9 @@ class SchwabProvider:
                 warnings.append(f"{day}: {e}")
                 continue
             for ch in parse_chain(data, req.roots):
-                rows = [r for r in ch.strikes if lo <= r.strike <= hi
-                        and (r.strike in req.strikes if req.strikes else _keep_multiple(r.strike, req.multiple))]
-                rows = [r for r in rows if r.call is not None and r.put is not None]
-                if rows:
-                    chains.append(ExpiryChain(ch.root, ch.settle, ch.expiry, ch.dte, rows))
+                kept = filter_chain(ch, req, lo, hi)
+                if kept:
+                    chains.append(kept)
         if not chains and not warnings:
             warnings.append("No matching strikes with both a call and a put.")
         return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings)

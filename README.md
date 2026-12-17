@@ -32,10 +32,10 @@ artifact) with these connectors enabled:
 
 Opened as a plain local file, the page renders but cannot fetch data.
 
-## Local backend (Schwab, in progress)
+## Local backend (Schwab)
 An optional, read-only backend serves the same quotes from a broker API instead of the claude.ai
 connectors. Phase 1 supports **Schwab** through [Schwabdev](https://github.com/tylerebowers/Schwabdev);
-the page does not use it yet.
+pick **Local backend** under *Data source* on the page to use it.
 
 ```powershell
 python -m venv .venv
@@ -44,7 +44,13 @@ python -m venv .venv
 Copy-Item .env.example .env                          # then add your own Schwab app key and secret
 .venv\Scripts\python -m backend.auth.schwab_login   # you run this: browser sign-in, about weekly
 .venv\Scripts\python -m backend                     # http://127.0.0.1:8780/api/snapshot
+.venv\Scripts\python -m backend --demo              # synthetic quotes: try the page with no broker at all
 ```
+
+Serve the page from your machine (`python -m http.server 8080 --bind 127.0.0.1`), open
+`http://localhost:8080`, set *Data source* to **Local backend**, and refresh. The page only talks to
+`127.0.0.1` / `localhost`. FRED benchmarks still need the claude.ai connector; with the local backend, type a
+SOFR override.
 
 It binds to `127.0.0.1`, accepts only the page's own origin, exposes `GET /api/health` and
 `GET /api/snapshot`, and has no order, account or streaming code. Tokens stay in a file outside the repo and never

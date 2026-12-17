@@ -51,6 +51,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field > label, .field > .lbl { font-size: 13px; color: var(--muted); font-weight: 500; }
 .field output { color: var(--ink); font-weight: 600; }
+[hidden] { display: none !important; }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 select, input[type="number"], input[type="text"] {
@@ -123,6 +124,20 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
 
   <section class="panel" aria-label="Data settings">
     <h2>Data</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="source">Data source</label>
+        <select id="source">
+          <option value="claude">claude.ai connectors (Robinhood)</option>
+          <option value="local">Local backend (Schwab)</option>
+        </select>
+      </div>
+      <div class="field" id="urlField" hidden>
+        <label for="backendUrl">Backend address</label>
+        <input type="text" id="backendUrl" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="http://127.0.0.1:8780">
+      </div>
+    </div>
+    <p class="hint" id="sourceHint"></p>
     <div class="grid2">
       <div class="field">
         <label for="chain">Options chain</label>
@@ -264,7 +279,7 @@ td.num:last-child, th.num:last-child { padding-right: 0; }
 
 <script>
 const SERVER = "Robinhood Trading";
-const DEFAULTS = { chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
+const DEFAULTS = { source: "claude", backendUrl: "http://127.0.0.1:8780", chain: "SPXW", dteMin: 90, dteMax: 130, range: 150, mult: 25, widths: "25, 50, 100", strikes: "",
   slip: 0.10, minSize: 1, basis: "eff", tickOn: false, tick: 0.1, bench: "", sort: "rate", auto: "0", sofrBand: "", sofrOverride: "", sofrAdj: true };
 const DATA_KEYS = ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes"];
 const MAX_ROWS = 60;
@@ -461,11 +476,12 @@ function quoteArr(q) {
 }
 
 function readDataParams() {
-  return { chain: prefs.chain, dteMin: prefs.dteMin, dteMax: prefs.dteMax, range: prefs.range, mult: prefs.mult,
+  return { source: prefs.source, chain: prefs.chain, dteMin: prefs.dteMin, dteMax: prefs.dteMax, range: prefs.range, mult: prefs.mult,
     widths: parseNums(prefs.widths), strikes: parseNums(prefs.strikes) };
 }
 
 async function refresh() {
+  if (prefs.source === "local") return refreshLocal();
   if (running || oneBusy) return;
   if (!mcp) { setStatus("This view can't reach your connectors. Open the page in claude.ai or the Claude app.", "err"); return; }
   loadBenchmarks(false);
@@ -535,7 +551,7 @@ async function refresh() {
         warnings.push(label + ": " + explain(e));
       }
     }
-    snap = { datasets, spot, refreshedAt: Date.now(), newest, params };
+    snap = { datasets, spot, refreshedAt: Date.now(), newest, params, source: "Robinhood" };
     saveSnap();
     const w = warnings.length ? " Skipped: " + warnings.join("; ") + "." : "";
     setStatus("Refreshed " + fmtTime(snap.refreshedAt) + ". " + datasets.length + " expiration" + (datasets.length === 1 ? "" : "s") + " loaded." + w, warnings.length ? "" : "ok");
@@ -660,6 +676,134 @@ function renderBm() {
   $("#bandHint").textContent = prefs.sofrBand !== "" && !s ? "Needs a SOFR value. Refresh benchmarks or type an override." : "";
 }
 
+/* ---------- local backend (Schwab, or demo data) ---------- */
+/* <local-source> */
+const SOURCE_LABELS = { schwab: "Schwab", demo: "Demo (synthetic data)" };
+function localBase() {
+  let u;
+  try { u = new URL(String(prefs.backendUrl || "").trim()); } catch (e) { throw new Error("The backend address is not a valid URL."); }
+  if (u.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(u.hostname)) {
+    throw new Error("The backend address must be http://127.0.0.1 or http://localhost: this page only talks to your own machine.");
+  }
+  return u.origin;
+}
+function legArr(q) {
+  if (!q) return null;
+  const n = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+  const a = [Number(q.bid), Number(q.ask), Number(q.bid_size || 0), Number(q.ask_size || 0), n(q.volume), n(q.open_interest)];
+  return a[0] > 0 && a[1] > 0 && a[1] >= a[0] ? a : null;
+}
+function backendToSnap(d, params) {
+  const datasets = [];
+  for (const ch of d.chains || []) {
+    const strikes = {};
+    for (const r of ch.strikes || []) {
+      const c = legArr(r.call), p = legArr(r.put);
+      if (c && p) strikes[r.strike] = { c, p, f: d.fetched_at_ms };
+    }
+    if (Object.keys(strikes).length) datasets.push({ chain: ch.root, chainId: null, settle: ch.settle, exp: ch.expiry, strikes });
+  }
+  return { datasets, spot: Number(d.spot), refreshedAt: d.fetched_at_ms, newest: d.newest_quote_ms || 0, params,
+    source: SOURCE_LABELS[d.provider] || String(d.provider || "local backend") };
+}
+/* </local-source> */
+let localAbort = null;
+async function localGet(path, query) {
+  const base = localBase();
+  const qs = new URLSearchParams();
+  for (const k of Object.keys(query || {})) if (query[k] !== "" && query[k] !== undefined) qs.set(k, String(query[k]));
+  const ctl = new AbortController();
+  localAbort = ctl;
+  const t = setTimeout(() => ctl.abort(), 90000);
+  let res;
+  try { res = await fetch(base + path + (qs.toString() ? "?" + qs : ""), { signal: ctl.signal, cache: "no-store" }); }
+  finally { clearTimeout(t); localAbort = null; }
+  let body = null;
+  try { body = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    const err = new Error((body && body.error) || "The backend answered HTTP " + res.status + ".");
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+function explainLocal(e) {
+  if (e && e.name === "AbortError") return cancelled ? "Stopped." : "The local backend took too long to answer.";
+  if (e instanceof TypeError) {
+    let where = "the local backend";
+    try { where = localBase(); } catch (x) {}
+    return "Can't reach " + where + ". Start it in a terminal with: python -m backend (add --demo for synthetic data). " +
+      "If it is running, check that this page's address is in SBS_ALLOWED_ORIGINS.";
+  }
+  return (e && e.message) || String(e);
+}
+async function refreshLocal() {
+  if (running || oneBusy) return;
+  running = true; cancelled = false;
+  $("#refreshBtn").disabled = true; $("#stopBtn").disabled = false;
+  const params = readDataParams();
+  try {
+    if (!params.strikes.length && !params.widths.length) throw new Error("Enter at least one spread width or a list of specific strikes.");
+    setStatus("Asking the local backend...");
+    const d = await localGet("/api/snapshot", { chain: params.chain, dteMin: params.dteMin, dteMax: params.dteMax,
+      range: params.range, mult: params.mult, strikes: params.strikes.join(",") });
+    snap = backendToSnap(d, params);
+    saveSnap();
+    const n = snap.datasets.length;
+    const w = (d.warnings || []).length ? " Notes: " + d.warnings.join("; ").replace(/\.$/, "") + "." : "";
+    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + " from " + snap.source + ". " + n + " expiration" + (n === 1 ? "" : "s") + " loaded." + w,
+      (d.warnings || []).length ? "" : "ok");
+  } catch (e) {
+    setStatus(explainLocal(e), cancelled ? "" : "err");
+  } finally {
+    running = false;
+    $("#refreshBtn").disabled = false; $("#stopBtn").disabled = true;
+    render(); updateStale();
+  }
+}
+async function refreshOneLocal(idx, btn) {
+  const r = lastShown[idx];
+  if (!r || oneBusy) return;
+  const key = r.ds.chain + "|" + r.ds.exp + "|" + r.k1 + "|" + r.k2;
+  const detail = btn.closest(".detail");
+  const msg = detail && detail.querySelector(".rmsg");
+  const say = (t) => { if (msg) msg.textContent = t; };
+  if (running) { say("A full refresh is running. Try again when it finishes."); return; }
+  const mySnap = snap;
+  oneBusy = true; cancelled = false;
+  btn.disabled = true; btn.classList.add("spin"); say("Refreshing...");
+  let note = "";
+  try {
+    const d = await localGet("/api/snapshot", { chain: r.ds.chain, expiry: r.ds.exp, strikes: r.k1 + "," + r.k2 });
+    if (snap !== mySnap) return;
+    const fresh = backendToSnap(d, null).datasets.find((x) => x.chain === r.ds.chain && x.exp === r.ds.exp);
+    const na = fresh && fresh.strikes[r.k1], nb = fresh && fresh.strikes[r.k2];
+    if (!na || !nb) {
+      note = "A leg has no two-sided quote right now, so the previous prices were kept.";
+    } else {
+      const now = Date.now();
+      const a = r.ds.strikes[r.k1], b = r.ds.strikes[r.k2];
+      a.c = na.c; a.p = na.p; a.f = now;
+      b.c = nb.c; b.p = nb.p; b.f = now;
+      if (d.newest_quote_ms && d.newest_quote_ms > snap.newest) snap.newest = d.newest_quote_ms;
+      saveSnap();
+      note = "Updated " + fmtTime(now) + ".";
+    }
+  } catch (e) {
+    note = explainLocal(e);
+  } finally {
+    oneBusy = false;
+  }
+  render();
+  const dd = Array.from($("#list").querySelectorAll("details")).find((x) => x.dataset.key === key);
+  if (dd) {
+    const m = dd.querySelector(".rmsg"); if (m) m.textContent = note;
+    const nb2 = dd.querySelector("button[data-refresh]"); if (nb2) nb2.focus();
+  } else {
+    setStatus("Refreshed " + r.k1 + " / " + r.k2 + ", which no longer matches your filters. " + note);
+  }
+}
+
 /* ---------- single-spread refresh ---------- */
 const REFRESH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
 let oneBusy = false;
@@ -690,6 +834,7 @@ function legsPulledAt(r) {
   return Math.min(t(r.k1), t(r.k2));
 }
 async function refreshOne(idx, btn) {
+  if (prefs.source === "local") return refreshOneLocal(idx, btn);
   const r = lastShown[idx];
   if (!r || oneBusy) return;
   const key = r.ds.chain + "|" + r.ds.exp + "|" + r.k1 + "|" + r.k2;
@@ -786,10 +931,10 @@ function render() {
   const list = $("#list"), insight = $("#insight");
   if (!snap) {
     insight.textContent = "";
-    list.innerHTML = '<li class="empty">Set your expiration window, widths, and strikes, then tap Refresh from Robinhood. Quotes are read through your connector each time.</li>';
+    list.innerHTML = '<li class="empty">Set your expiration window, widths, and strikes, then tap Refresh. Quotes are read from your chosen data source each time.</li>';
     return;
   }
-  $("#sub").textContent = "SPX " + Number(snap.spot).toFixed(2) + " at " + fmtTime(snap.refreshedAt) + ". Newest option quote " + (snap.newest ? fmtTime(snap.newest) : "unknown") + ".";
+  $("#sub").textContent = "SPX " + Number(snap.spot).toFixed(2) + " at " + fmtTime(snap.refreshedAt) + ". Newest option quote " + (snap.newest ? fmtTime(snap.newest) : "unknown") + "." + (snap.source ? " Source: " + snap.source + "." : "");
   const rows = computeRows();
   if (!rows.length) {
     insight.textContent = "";
@@ -855,7 +1000,7 @@ function updateStale() {
 
 /* ---------- controls ---------- */
 function syncInputs() {
-  for (const k of ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
+  for (const k of ["source", "backendUrl", "chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes", "minSize", "tick", "bench", "sort", "auto", "sofrBand", "sofrOverride"]) $("#" + k).value = prefs[k];
   $("#slip").value = prefs.slip;
   $("#tickOn").checked = !!prefs.tickOn;
   $("#sofrAdj").checked = !!prefs.sofrAdj;
@@ -874,7 +1019,7 @@ function bind(id, key, kind) {
     if (key === "auto") setupAuto();
   });
 }
-[["chain", "chain"], ["widths", "widths"], ["strikes", "strikes"], ["sort", "sort"], ["auto", "auto"], ["bench", "bench"]].forEach((a) => bind(a[0], a[1]));
+[["backendUrl", "backendUrl"], ["chain", "chain"], ["widths", "widths"], ["strikes", "strikes"], ["sort", "sort"], ["auto", "auto"], ["bench", "bench"]].forEach((a) => bind(a[0], a[1]));
 [["dteMin", "dteMin"], ["dteMax", "dteMax"], ["range", "range"], ["mult", "mult"], ["slip", "slip"], ["minSize", "minSize"], ["tick", "tick"]].forEach((a) => bind(a[0], a[1], "num"));
 $("#tickOn").addEventListener("change", (e) => { prefs.tickOn = e.target.checked; savePrefs(); render(); });
 bind("sofrBand", "sofrBand");
@@ -895,29 +1040,46 @@ $("#list").addEventListener("click", async (e) => {
   msg.textContent = ok ? "Copied. Paste it into the ThinkorSwim order ticket." : "Copy was blocked here. The order is selected: press Ctrl+C or Cmd+C.";
 });
 $("#refreshBtn").addEventListener("click", refresh);
-$("#stopBtn").addEventListener("click", () => { cancelled = true; setStatus("Stopping after the current request..."); });
+$("#stopBtn").addEventListener("click", () => { cancelled = true; if (localAbort) localAbort.abort(); setStatus("Stopping after the current request..."); });
+$("#source").addEventListener("change", (e) => { prefs.source = e.target.value; savePrefs(); applySource(); render(); updateStale(); setupAuto(); });
 
 function setupAuto() {
   if (timer) { clearInterval(timer); timer = null; }
   const s = Number(prefs.auto);
-  if (s > 0) timer = setInterval(() => { if (!running && !document.hidden && mcp) refresh(); }, s * 1000);
+  if (s > 0) timer = setInterval(() => { if (!running && !document.hidden && canFetch()) refresh(); }, s * 1000);
+}
+
+let mcpReady = false;      // the connector check at startup has finished
+function canFetch() { return prefs.source === "local" || !mcpReady || !!mcp; }
+function applySource() {
+  const local = prefs.source === "local";
+  $("#urlField").hidden = !local;
+  $("#refreshBtn").textContent = local ? "Refresh from local backend" : "Refresh from Robinhood";
+  $("#sourceHint").textContent = local
+    ? "Reads quotes from a backend running on this computer (python -m backend). Open this page from http://localhost:8080 or http://127.0.0.1:8080."
+    : "Reads quotes through your claude.ai Robinhood Trading connector. Open this page in claude.ai or the Claude app.";
+  if (!snap) $("#sub").textContent = local ? "Live SPX and SPXW quotes from your local backend." : "Live SPX and SPXW quotes from your Robinhood Trading connector.";
+  $("#refreshBtn").disabled = running || !canFetch();
+  $("#bmBtn").disabled = mcpReady && !mcp;
+  if (local && mcpReady && !mcp) setBm("Benchmark rates come from the claude.ai FRED connector, which this view can't reach. Type a SOFR override below.");
+  if (!local && mcpReady && !mcp) setStatus("This view can't reach your connectors, so it can't refresh. Open the page in claude.ai or the Claude app, or choose the local backend as the data source.", "err");
+  else if (!snap) setStatus(local ? "No data yet. Tap Refresh from local backend." : "No data yet. Tap Refresh from Robinhood.");
+  else setStatus("Showing the last saved refresh from " + fmtTime(snap.refreshedAt) + (snap.source ? " (" + snap.source + ")" : "") + ". Tap Refresh for current quotes.");
 }
 
 syncInputs();
 render();
 updateStale();
-if (snap) setStatus("Showing the last saved refresh from " + fmtTime(snap.refreshedAt) + ". Tap Refresh for current quotes.");
+applySource();
 setupAuto();
 
 (async () => {
   try {
     mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
   } catch (e) { mcp = null; }
-  if (!mcp) {
-    $("#refreshBtn").disabled = true;
-    $("#bmBtn").disabled = true;
-    setStatus("This view can't reach your connectors, so it can't refresh. Open the page in claude.ai or the Claude app.", "err");
-  } else { loadBenchmarks(false); }
+  mcpReady = true;
+  applySource();
+  if (mcp) loadBenchmarks(false);
 })();
 </script>
 </body>
