@@ -78,7 +78,7 @@ A, B and C use the local backend. Do the setup below once, then follow your opti
 Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/), then:
 
 ```powershell
-git clone https://github.com/<your-account>/Short-Box-Spread-Scanner.git
+git clone https://github.com/phoenixwk2/Short-Box-Spread-Scanner.git
 cd Short-Box-Spread-Scanner
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
