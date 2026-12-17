@@ -1,7 +1,7 @@
 # Progress
 
 ## Phase 1: Schwab backend foundation (done)
-Commit: see `git log` (first commit after `c040818`).
+Commit: `baf4ff1`.
 
 Built
 - `backend/models.py`: neutral `SnapshotRequest` / `Snapshot` / `ExpiryChain` / `StrikeRow` / `OptionQuote`, with bounds checks.
