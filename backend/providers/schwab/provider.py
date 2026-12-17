@@ -77,6 +77,7 @@ class SchwabProvider:
 
     def fetch_snapshot(self, req: SnapshotRequest) -> Snapshot:
         req.validate()
+        used0 = self._limiter.total
         body = self._call("quote", lambda c: c.quotes(symbols=[SYMBOL], fields="quote"))
         spot = parse_spot(body, SYMBOL)
         if not spot:
@@ -109,4 +110,5 @@ class SchwabProvider:
                     chains.append(kept)
         if not chains and not warnings:
             warnings.append("No matching strikes with both a call and a put.")
-        return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings)
+        return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings,
+                        requests=self._limiter.total - used0, limit_per_min=self._limiter.max)

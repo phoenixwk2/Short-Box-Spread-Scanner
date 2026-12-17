@@ -46,6 +46,8 @@ class Snapshot:
     fetched_at_ms: int
     chains: list[ExpiryChain]
     warnings: list[str] = field(default_factory=list)
+    requests: int = 0                   # broker requests this snapshot used (0 when not counted)
+    limit_per_min: int = 0              # the request budget per minute it counts against (0 = none)
 
     def newest_quote_ms(self) -> int | None:
         times = [q.quote_time_ms for c in self.chains for r in c.strikes for q in (r.call, r.put)

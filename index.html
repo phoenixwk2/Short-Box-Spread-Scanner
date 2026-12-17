@@ -300,6 +300,9 @@ const DEFAULTS = { source: "claude", bmSource: "auto", backendUrl: "http://127.0
 const DATA_KEYS = ["chain", "dteMin", "dteMax", "range", "mult", "widths", "strikes"];
 const MAX_ROWS = 60;
 
+// Served by `python -m backend` itself: the backend is right here, so start on the local source.
+const SERVED = !!document.querySelector('meta[name="sbs-served-by-backend"]');
+if (SERVED) { DEFAULTS.source = "local"; DEFAULTS.backendUrl = location.origin; }
 let prefs = Object.assign({}, DEFAULTS);
 try { const s = localStorage.getItem("shortBoxLivePrefs"); if (s) Object.assign(prefs, JSON.parse(s)); } catch (e) {}
 function savePrefs() { try { localStorage.setItem("shortBoxLivePrefs", JSON.stringify(prefs)); } catch (e) {} }
@@ -1104,7 +1107,8 @@ function applySource() {
   $("#urlField").hidden = !(local || api);
   $("#refreshBtn").textContent = local ? "Refresh from local backend" : "Refresh from Robinhood";
   $("#sourceHint").textContent = local
-    ? "Reads quotes from a backend running on this computer (python -m backend). Open this page from http://localhost:8080 or http://127.0.0.1:8080."
+    ? (SERVED ? "This page is served by the backend running on this computer, so no extra setup is needed."
+      : "Reads quotes from a backend running on this computer (python -m backend). Open this page from http://localhost:8080 or http://127.0.0.1:8080.")
     : "Reads quotes through your claude.ai Robinhood Trading connector. Open this page in claude.ai or the Claude app.";
   if (!snap) $("#sub").textContent = local ? "Live SPX and SPXW quotes from your local backend." : "Live SPX and SPXW quotes from your Robinhood Trading connector.";
   $("#refreshBtn").disabled = running || !canFetch();

@@ -97,24 +97,22 @@ python -m venv .venv
 Optional but recommended if you plan to commit changes: turn on the privacy hook with
 `git config core.hooksPath .githooks` (see [Privacy guard](#privacy-guard)).
 
-### 2. Run the page
-The page and the backend are two small programs. Start each in its own terminal and leave both running.
-
-Terminal 1, the backend (choose one):
+### 2. Run it
+One command starts the backend, and the backend serves the page too (choose one):
 ```powershell
 .venv\Scripts\python -m backend --demo      # option A: synthetic quotes and rates
 .venv\Scripts\python -m backend             # options B and C: uses SBS_PROVIDER from .env
 ```
-Terminal 2, the page:
-```powershell
-python -m http.server 8080 --bind 127.0.0.1
-```
-Open **http://localhost:8080**, set **Data source** to **Local backend (Schwab / IBKR)**, and press **Refresh from
-local backend**. The backend address defaults to `http://127.0.0.1:8780`. The page refuses any other kind of address.
-Stop either program with `Ctrl+C`.
+Open **http://127.0.0.1:8780/**. The page starts on the **Local backend** source; press **Refresh from local
+backend**. Stop with `Ctrl+C`. The page may only talk to this computer (a Content-Security-Policy enforces it), and the
+backend serves that one file and nothing else from the project folder.
 
-If the page says it cannot reach the backend: check that Terminal 1 is still running, that you opened the page at
-`http://localhost:8080` (not by double-clicking the file), and that nothing else uses port 8780 or 8080.
+If you would rather serve the page yourself (for example while editing `index.html`), run
+`python -m http.server 8080 --bind 127.0.0.1` in a second terminal and open **http://localhost:8080**; then set
+**Data source** to *Local backend* yourself.
+
+If the page says it cannot reach the backend: check that the backend terminal is still running and that nothing else
+uses port 8780 (or 8080 if you serve the page separately).
 
 ### Option A: demo (no broker)
 Step 2 with `--demo` is all you need. Quotes and rates are invented and labelled "Demo (synthetic data)" on the page.

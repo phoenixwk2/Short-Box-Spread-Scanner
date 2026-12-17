@@ -7,7 +7,7 @@ import math
 
 from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config
@@ -19,6 +19,16 @@ from .redact import RedactingFilter, redact
 
 log = logging.getLogger("backend")
 CHAINS = {"SPX": ("SPX",), "SPXW": ("SPXW",), "BOTH": ROOTS}
+PAGE = config.ROOT / "index.html"
+# The page may talk to this machine and nothing else; fonts and images are embedded.
+PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; "
+            "connect-src http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+SERVED_MARK = '<meta name="sbs-served-by-backend" content="1">'
+
+
+def _page_html() -> str:
+    html = PAGE.read_text(encoding="utf-8")
+    return html.replace("<head>", "<head>\n" + SERVED_MARK, 1)
 
 
 def _parse_strikes(text: str) -> tuple[float, ...]:
@@ -55,11 +65,21 @@ def create_app(provider_factory=None, allowed_origins: list[str] | None = None, 
     @app.exception_handler(ProviderError)
     async def _provider_error(_req: Request, e: ProviderError):
         headers = {"Retry-After": str(math.ceil(e.retry_after))} if e.retry_after else None
-        return JSONResponse({"error": redact(e)}, status_code=e.status, headers=headers)
+        body = {"error": redact(e)}
+        if e.retry_after:
+            body["retry_after"] = math.ceil(e.retry_after)       # in the body too: browsers hide Retry-After from other origins
+        return JSONResponse(body, status_code=e.status, headers=headers)
 
     @app.exception_handler(RequestError)
     async def _bad_request(_req: Request, e: RequestError):
         return JSONResponse({"error": str(e)}, status_code=422)
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/index.html", include_in_schema=False)
+    def page():
+        """The scanner page itself, so one command gives a working app. Only this one file is served."""
+        return HTMLResponse(_page_html(), headers={"Content-Security-Policy": PAGE_CSP, "Cache-Control": "no-store",
+                                                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
 
     @app.get("/api/health")
     def health():

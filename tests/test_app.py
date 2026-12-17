@@ -76,4 +76,4 @@ def test_only_get_is_allowed():
 
 def test_no_order_or_account_routes_exist():
     paths = {r.path for r in create_app(provider_factory=lambda: None).routes}
-    assert paths == {"/api/health", "/api/snapshot", "/api/benchmarks"}
+    assert paths == {"/api/health", "/api/snapshot", "/api/benchmarks", "/", "/index.html"}   # API plus the page itself

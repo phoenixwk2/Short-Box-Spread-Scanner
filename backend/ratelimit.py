@@ -12,6 +12,7 @@ class RateLimiter:
         self._clock = clock
         self._sent: deque[float] = deque()
         self._pause_until = 0.0
+        self.total = 0                   # requests ever granted; callers diff it to count their own
         self._lock = threading.Lock()
 
     def try_acquire(self) -> float:
@@ -25,6 +26,7 @@ class RateLimiter:
             if len(self._sent) >= self.max:
                 return 60.0 - (now - self._sent[0]) if self._sent else 60.0     # max 0: nothing is ever allowed
             self._sent.append(now)
+            self.total += 1
             return 0.0
 
     def pause(self, seconds: float) -> None:

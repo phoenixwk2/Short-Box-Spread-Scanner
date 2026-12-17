@@ -61,6 +61,7 @@ class IbkrProvider:
 
     def fetch_snapshot(self, req: SnapshotRequest) -> Snapshot:
         req.validate()
+        used0 = self._limiter.total
         spot = self._call("index quote", lambda c: c.index_price())
         if not spot or not math.isfinite(spot) or spot <= 0:
             raise ProviderError("IBKR returned no SPX level (market-data subscription for the index?).", status=502)
@@ -108,4 +109,5 @@ class IbkrProvider:
                             " (not all real-time; check your IBKR market-data subscriptions).")
         if not chains and not warnings:
             warnings.append("No matching strikes with both a call and a put.")
-        return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings)
+        return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings,
+                        requests=self._limiter.total - used0, limit_per_min=self._limiter.max)
