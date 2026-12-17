@@ -48,7 +48,7 @@ Confirm against a real `ContractDetails` once the user has a paper setup. **Unve
 
 ## Plan for implementation (after approval)
 
-1. Add pinned dependency `ib_async` (needs the user's OK per CLAUDE.md).
+1. Add pinned dependency `ib_async` (needs the owner's OK: new dependencies are always asked about first).
 2. `backend/providers/ibkr/client.py`: allowlisted wrapper exposing only `index_price`, `option_params`, `option_quotes`;
    no order/account/position methods; connect with `readonly=True`; host fixed to loopback.
 3. `parser.py`: pure conversion of ticker-like objects to `OptionQuote`; reject NaN/-1/crossed/stale quotes.

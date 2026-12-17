@@ -66,7 +66,7 @@ Built
 
 Fixed
 - `RateLimiter` with a budget of 0 raised IndexError (found by the new tests); it now refuses every request.
-- CLAUDE.md: the Windows "stop by port" command did not work in PowerShell 5.1 (`Stop-Process` needs `-Id`);
+- Local project rules: the Windows "stop by port" command did not work in PowerShell 5.1 (`Stop-Process` needs `-Id`);
   replaced with a working one.
 
 Deviations

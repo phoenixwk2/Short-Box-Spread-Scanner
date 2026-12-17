@@ -11,7 +11,7 @@ Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS
 - 111 tests, dummy data only. **No live call has ever been made** to Schwab, IBKR or FRED. Everything marked
   "unverified" in PROGRESS.md is an assumption from documentation.
 
-## Ground rules for every phase (from CLAUDE.md)
+## Ground rules for every phase
 Read-only forever: no order, account, position or transfer code. Tests use fakes; nothing runs against a live
 account. No account data in files, logs, commits or screenshots. Ask before adding a dependency. One commit per
 phase, never pushed by the assistant; run `scripts/privacy_guard.py --staged` first; update PROGRESS.md.
