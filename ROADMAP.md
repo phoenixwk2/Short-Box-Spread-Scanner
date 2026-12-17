@@ -38,11 +38,11 @@ Exit: every item in PROGRESS.md's unverified lists is either confirmed or correc
 
 ## Phase 6: release hygiene (needed before the repo goes public)
 - ~~Choose and add a `LICENSE`~~ Done: MIT (compatible with Schwabdev MIT and ib_async BSD-2).
-- README pass: one quick start per provider, screenshots with demo data only, a plain "not financial advice, not
-  affiliated" block, known limits (no open interest from IBKR, Schwab 7-day login).
+- README pass: ~~quick start per provider~~ done. Still to do: screenshots with demo data only, an "affiliation"
+  block (partly in NOTICE.md).
 - CI: restructured into a fast critical tier (every push) and an extended tier (PRs, main, weekly); see below.
   Still to do: confirm it goes green on GitHub once Actions are available (it has never run there).
-- `SECURITY.md` review for the local API threat model (loopback bind, exact origins, tokens never sent to the page).
+- ~~`SECURITY.md` review for the local API threat model~~ done.
 - Serve `index.html` from the backend as an option, so one command gives a working page without a second server and
   without CORS (open question since phase 1).
 

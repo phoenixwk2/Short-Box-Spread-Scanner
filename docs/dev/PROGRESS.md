@@ -121,9 +121,9 @@ Open questions
 - New `tests/test_readonly_boundary.py` (static scan of `backend/` for order/account/position names; mutation-checked).
   113 tests.
 - Unverified: Python 3.11 and 3.12 compatibility (only 3.13 has been run locally); the minimum is 3.11 per package metadata.
-- Remaining: README quick starts per provider, SECURITY.md update (it still says the scanner holds no credentials and
-  that access is only via connectors; the local backend now holds Schwab tokens outside the repo), optional
-  backend-served page.
+- README: quick starts for demo, Schwab and IBKR; layout and secrets sections updated. SECURITY.md rewritten for
+  the local backend (loopback bind, GET only, allowlists, token handling, known limits).
+- Remaining: screenshots (demo data only), optional backend-served page, first green CI run on GitHub.
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.

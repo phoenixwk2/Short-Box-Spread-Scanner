@@ -32,40 +32,58 @@ artifact) with these connectors enabled:
 
 Opened as a plain local file, the page renders but cannot fetch data.
 
-## Local backend (Schwab or Interactive Brokers)
-An optional, read-only backend serves the same quotes from a broker API instead of the claude.ai
-connectors. Phase 1 supports **Schwab** through [Schwabdev](https://github.com/tylerebowers/Schwabdev);
-**Interactive Brokers** is supported through [ib_async](https://github.com/ib-api-reloaded/ib_async); pick **Local backend**
-under *Data source* on the page to use either.
+## Local backend (optional)
+A read-only Python backend serves the same quotes from a broker API instead of the claude.ai connectors. It
+supports **Schwab** ([Schwabdev](https://github.com/tylerebowers/Schwabdev)) and **Interactive Brokers**
+([ib_async](https://github.com/ib-api-reloaded/ib_async)), plus a synthetic `demo` source. Needs Python 3.11 or newer.
+It has no order, account or position code; see [SECURITY.md](SECURITY.md).
 
-### Interactive Brokers (`SBS_PROVIDER=ibkr`)
-Run TWS or IB Gateway on the same machine, logged in, with *API -> Settings -> Enable ActiveX and Socket Clients*
-ticked and **Read-Only API left ticked**. Set `IBKR_PORT` in `.env` (see `.env.example`); no keys are needed. The
-backend connects read-only, requests no account data, and accepts only a loopback host. Real-time SPX options need
-IBKR's OPRA and CBOE index subscriptions, otherwise quotes may come back delayed (the page shows a warning) or empty.
-Open interest is not available from IBKR snapshots, so it is blank.
-
+### Quick start (no broker, about two minutes)
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest                      # dummy data only, no network
-Copy-Item .env.example .env                          # then add your own Schwab app key and secret
-.venv\Scripts\python -m backend.auth.schwab_login   # you run this: browser sign-in, about weekly
-.venv\Scripts\python -m backend                     # http://127.0.0.1:8780/api/snapshot
-.venv\Scripts\python -m backend --demo              # synthetic quotes: try the page with no broker at all
+.venv\Scripts\python -m pytest                    # dummy data only, no network
+.venv\Scripts\python -m backend --demo            # synthetic quotes and rates, labelled as such
 ```
+In a second terminal serve the page and open it:
+```powershell
+python -m http.server 8080 --bind 127.0.0.1
+```
+Open `http://localhost:8080`, set *Data source* to **Local backend**, and press refresh. (macOS/Linux: use
+`.venv/bin/python` instead of `.venv\Scripts\python`.)
 
-Serve the page from your machine (`python -m http.server 8080 --bind 127.0.0.1`), open
-`http://localhost:8080`, set *Data source* to **Local backend**, and refresh. The page only talks to
-`127.0.0.1` / `localhost`. Benchmarks (SOFR, T-bills, 1-year Treasury) have their own **Benchmark source** setting, independent of the data
+### Schwab (`SBS_PROVIDER=schwab`)
+1. Register an app in the Schwab developer portal with the **market data** product only. This app never needs
+   trading permission.
+2. `Copy-Item .env.example .env`, then set `SBS_PROVIDER=schwab`, `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`.
+3. Sign in (you run this, in a terminal; about weekly, because Schwab's refresh token lasts 7 days):
+   `.venv\Scripts\python -m backend.auth.schwab_login`
+4. Start the backend: `.venv\Scripts\python -m backend` (http://127.0.0.1:8780).
+
+Tokens are kept in `~/.schwabdev/tokens.db`, outside the repo. The backend refuses calls when the login is close
+to expiring instead of opening a browser.
+
+### Interactive Brokers (`SBS_PROVIDER=ibkr`)
+1. Run **TWS or IB Gateway** on the same machine and log in (use a paper account while trying it out).
+2. In *API -> Settings*: tick *Enable ActiveX and Socket Clients*, note the port, and **leave "Read-Only API" ticked**.
+3. `Copy-Item .env.example .env`, then set `SBS_PROVIDER=ibkr` and `IBKR_PORT` (Gateway paper 4002 (default),
+   Gateway live 4001, TWS paper 7497, TWS live 7496). No keys or account ids are needed.
+4. Start the backend: `.venv\Scripts\python -m backend`.
+
+The backend connects read-only, requests no account data, and accepts only a loopback host. Real-time SPX options
+need IBKR's OPRA and CBOE index subscriptions; without them quotes may come back delayed (the page shows a warning)
+or empty. Open interest is not available from IBKR snapshots, so it is blank. The IBKR path has only been tested
+with fakes so far (see [ROADMAP.md](ROADMAP.md)).
+
+### Benchmarks and the page
+Benchmarks (SOFR, T-bills, 1-year Treasury) have their own **Benchmark source** setting, independent of the data
 source: the FRED MCP connector in claude.ai, or FRED's API through the backend (needs `FRED_API_KEY`, a free key from
-fred.stlouisfed.org). Any mix works, for example Schwab quotes with the FRED MCP, or Robinhood quotes with the FRED API.
-The default, *Same as data source*, picks the matching one. You can always type a SOFR override instead. `--demo`
-serves invented rates, labelled as such.
+fred.stlouisfed.org). Any mix works. The default, *Same as data source*, picks the matching one. You can always
+type a SOFR override instead. `--demo` serves invented rates. The page only talks to `127.0.0.1` / `localhost`.
 
-It binds to `127.0.0.1`, accepts only the page's own origin, exposes `GET /api/health` and
-`GET /api/snapshot` and `GET /api/benchmarks`, and has no order, account or streaming code. Tokens stay in a file outside the repo and never
-reach the page. See [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) for status and [NOTICE.md](NOTICE.md) for credits.
+The backend binds to `127.0.0.1`, accepts only the page's own origin, and exposes `GET /api/health`,
+`GET /api/snapshot` and `GET /api/benchmarks`. Status and commits: [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md);
+credits: [NOTICE.md](NOTICE.md).
 
 ## Usage
 1. Set the expiration window, widths and strike range under **Data**.
@@ -75,18 +93,21 @@ reach the page. See [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) for status and 
 
 ## Project layout
 ```
-index.html          the whole app (HTML, CSS, JS)
-docs/               how the math and data flow work
+index.html          the whole page (HTML, CSS, JS)
+backend/            optional local read-only API: providers (schwab, ibkr, demo), FRED benchmarks
+tests/              backend tests, dummy data only
+docs/               how the math works (how-it-works.md), research and progress notes (dev/)
 scripts/            privacy_guard.py: blocks account data from commits and pushes
 .githooks/          pre-commit and pre-push hooks that run the guard
-.env.example        placeholder; the app needs no keys
-SECURITY.md         secrets and data-handling notes
+.env.example        placeholders for the backend; never put real values in git
+ROADMAP.md          plan, CI tiers, testing plan
+SECURITY.md         secrets, data handling and the local API threat model
 ```
 
 ## Secrets
-There are none. Access is granted through claude.ai connectors, so no API
-keys live in the repo. `.gitignore` still blocks `.env`, key files and
-exports. See [SECURITY.md](SECURITY.md).
+The page itself needs none: inside claude.ai, access comes through connectors. The optional backend uses your own
+Schwab app key and secret and a FRED key, read from a git-ignored `.env`, and IBKR needs no keys at all. Nothing
+shared is ever used. `.gitignore` blocks `.env`, token files, `data/` and exports. See [SECURITY.md](SECURITY.md).
 
 ## Privacy guard
 A git hook scans every commit and push for account data (account numbers,
