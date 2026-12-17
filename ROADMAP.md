@@ -1,0 +1,91 @@
+# Roadmap
+
+Where the project stands, what comes next, how each step gets tested, and the rules every step follows.
+Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md); this file is the plan.
+
+## Where we are
+- Page (`index.html`): scanner with two data sources, claude.ai connectors or the local backend, and a separate
+  benchmark source (FRED MCP or FRED API through the backend).
+- Backend (`python -m backend`, 127.0.0.1 only): providers `schwab`, `ibkr`, `demo`; `/api/health`, `/api/snapshot`,
+  `/api/benchmarks`.
+- 111 tests, dummy data only. **No live call has ever been made** to Schwab, IBKR or FRED. Everything marked
+  "unverified" in PROGRESS.md is an assumption from documentation.
+
+## Ground rules for every phase (from CLAUDE.md)
+Read-only forever: no order, account, position or transfer code. Tests use fakes; nothing runs against a live
+account. No account data in files, logs, commits or screenshots. Ask before adding a dependency. One commit per
+phase, never pushed by the assistant; run `scripts/privacy_guard.py --staged` first; update PROGRESS.md.
+
+## Phase 5: first real connections (owner-run)
+Goal: turn the "unverified" list into facts. Needs the owner, because it touches real accounts or paper accounts.
+Nothing here is automated by the assistant.
+
+1. **IBKR paper**: Gateway on paper (port 4002) with OPRA and CBOE index data, Read-Only API ticked.
+   Run `python -m backend`, call `/api/health` then `/api/snapshot?...` for one expiry. Report: errors, row counts,
+   data-type warning, timing. Then verify the IBKR items in PROGRESS.md (SPX plus SPXW parameters, settlement
+   mapping, ~90-contract snapshots, delayed data, reconnect after Gateway's daily re-login).
+2. **Schwab**: one `/api/snapshot` with a narrow window (one expiry). Verify `strikeCount` semantics, the `$SPX`
+   level, and SPX/SPXW inferred settlement.
+3. **FRED**: set `FRED_API_KEY`, call `/api/benchmarks`, compare with fred.stlouisfed.org.
+4. **claude.ai artifact**: confirm whether the sandbox blocks `127.0.0.1` (decides whether local mode is for
+   locally served pages only), and exercise the FRED MCP path live.
+5. Cross-check: for the same expiry and strikes, compare Schwab, IBKR and Robinhood quotes side by side.
+
+Fixes found here become small commits with a regression test each, using a **sanitised or synthesised** fixture
+(never a pasted broker response).
+
+Exit: every item in PROGRESS.md's unverified lists is either confirmed or corrected.
+
+## Phase 6: release hygiene (needed before the repo goes public)
+- Choose and add a `LICENSE` (ThinkDesk is MIT; Schwabdev MIT and ib_async BSD-2 are compatible with MIT).
+- README pass: one quick start per provider, screenshots with demo data only, a plain "not financial advice, not
+  affiliated" block, known limits (no open interest from IBKR, Schwab 7-day login).
+- CI: confirm the `tests` job passes on GitHub (it has only run locally); add a privacy-guard step.
+- `SECURITY.md` review for the local API threat model (loopback bind, exact origins, tokens never sent to the page).
+- Serve `index.html` from the backend as an option, so one command gives a working page without a second server and
+  without CORS (open question since phase 1).
+
+## Phase 7: scanner quality
+- **Data trust**: surface staleness per row (quote time vs now), crossed or one-sided markets, wide spreads, and
+  size of the legs, so a rate that looks too good is explained or flagged.
+- **Cost realism**: show borrow rate net of commissions and index-option fees; mark the settlement style and
+  early-exercise note prominently (SPX is European-style, which is why these are used).
+- **Page tests**: there is no Node here. Either install Node and add JS unit tests for the pure mapping and the
+  rate maths, or add a headless-browser smoke test. Needs approval as a new dependency or tool.
+- **Export**: CSV of the ranked table; copy-only order strings stay as text.
+- **Auto-refresh budget**: tie the page's refresh interval to the provider's remaining request budget so it never
+  trips pacing (IBKR) or rate limits (Schwab).
+
+## Phase 8: more sources and robustness (optional)
+- Other read-only providers behind the same `QuoteProvider` seam (candidates: Tastytrade, Tradier, Polygon). Each
+  one starts with a research note like `docs/dev/IBKR_RESEARCH.md`.
+- Reconnect and health: surface Gateway disconnects and Schwab login time left in the page header, not only in errors.
+- Caching: a short snapshot cache (a few seconds) so several browser tabs do not multiply broker requests.
+- Revisit the provider seam (`codebase-design` skill) once there are three real providers.
+
+## Testing plan
+
+| Layer | How | When |
+|---|---|---|
+| Parsers and selection | Pure unit tests on dummy payloads, including bad numbers, -1/NaN/-999 markers, crossed markets | Every change (exists) |
+| Providers | Fake clients; assert request counts, batching under limits, error mapping, no text echo | Every change (exists) |
+| Read-only boundary | Allowlist tests plus **mutation checks** (widen the allowlist, remove read-only flag, confirm tests fail) | Every provider change |
+| Local API | FastAPI `TestClient`: loopback host check, exact-origin CORS, error status codes | Every change (exists) |
+| Page | Manual check against `--demo` for each source and benchmark combination; add automated JS tests once Node or a browser harness is approved | Every page change |
+| Live smoke (owner-run) | The Phase 5 checklist, run on demand, never in CI | Before a release and after any broker API change |
+| Privacy | `scripts/privacy_guard.py --staged` and the git hooks | Every commit |
+
+Conventions: write the failing test first for bug fixes; keep fixtures obviously fake (invented strikes, invented
+prices); one mutation check per safety property; a live finding is not "fixed" until a test reproduces it.
+
+## Risks to watch
+- Broker API changes: pinned versions help, but Schwab and IBKR can change behaviour. Live smoke after upgrades.
+- Data subscriptions: wrong or missing entitlements look like empty or delayed chains. The warnings must say so.
+- Credential leakage: logs and error messages are the usual path. Keep redaction tests when adding providers.
+- Scope creep into trading: any request for order placement, even "one click", is out of scope by design.
+
+## Open decisions for the owner
+- License choice.
+- Whether to add Node (page tests) or a headless-browser harness.
+- Whether the page should be served by the backend.
+- Which extra providers, if any, are worth supporting.
