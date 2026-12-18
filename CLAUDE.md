@@ -20,6 +20,12 @@ Strict rules so Claude never terminates its own session, subshells, or the edito
 - Ask before adding a dependency, and say why it is needed. Pin versions and prefer well-maintained, widely used packages.
 - Do not refactor or reformat code outside the current phase's scope.
 - Merging or deleting a branch (local or remote, including PR merges and `git branch -d/-D`, `git push --delete`, `gh pr merge`) is done only by the user. Claude may write a script or give the exact commands for the user to run, with checks first (clean tree, tests, privacy guard), but never runs the merge or delete itself.
+- Destructive git is the user's to run: `git reset --hard`, `git clean`, `git restore`/`git checkout`/`git switch` that discard changes, `git stash drop/clear`, rebases, `--amend`, history rewrites (`filter-repo`, `filter-branch`), reflog/gc pruning, tag deletion, `git add -f`, and remote changes. Claude gives the commands instead.
+- GitHub settings are the user's: no changes to repo visibility, secrets/variables, rulesets or branch protection, security settings, collaborators or releases, and no deleting or triggering workflow runs, via `gh` or `gh api`. Reads (`gh run view`, `gh api` GET) are fine.
+- Guardrails stay on: never edit `scripts/privacy_guard.py`, `.githooks/`, `.privacy-reviewed`, `scripts/claude_guard.py`, `.claude/settings*.json` or the CI workflows just to make a check pass or a block go away. Fix the content, or ask. Adding a `.privacy-reviewed` entry needs the image to have been viewed and the user told.
+- The same ask-first rule covers GitHub Actions, CI steps, and installing software on the user's machine. Pin exact versions (Actions by commit SHA).
+- Credentials and live accounts: never read environment variables, shell history or credential stores for secrets. This project never uses the broker connectors available in a Claude session (IBKR, Robinhood, Alpaca, Schwab or others); only the user starts a live connection, from their own terminal.
+- A Claude Code hook (`scripts/claude_guard.py`, enabled in `.claude/settings.json`) blocks the commands above. If it blocks something, do not look for a way around it: tell the user what you wanted and why, and hand them the command.
 
 ## Secrets & Account Data
 
