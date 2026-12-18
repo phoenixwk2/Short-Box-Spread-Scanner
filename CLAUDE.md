@@ -19,6 +19,7 @@ Strict rules so Claude never terminates its own session, subshells, or the edito
 - Keep commits small and focused; commit messages describe the change only, never account data.
 - Ask before adding a dependency, and say why it is needed. Pin versions and prefer well-maintained, widely used packages.
 - Do not refactor or reformat code outside the current phase's scope.
+- Merging or deleting a branch (local or remote, including PR merges and `git branch -d/-D`, `git push --delete`, `gh pr merge`) is done only by the user. Claude may write a script or give the exact commands for the user to run, with checks first (clean tree, tests, privacy guard), but never runs the merge or delete itself.
 
 ## Secrets & Account Data
 
