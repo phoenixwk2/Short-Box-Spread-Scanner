@@ -10,9 +10,9 @@ credentials*.json
 *.secret
 
 # Claude Code local settings
-# Claude Code project files (local only)
+# Claude Code: CLAUDE.md is shared; personal settings and notes stay local
 .claude/
-CLAUDE.md
+CLAUDE.local.md
 
 # Saved quote snapshots / exports (may contain account-adjacent data)
 exports/
