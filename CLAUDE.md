@@ -26,6 +26,7 @@ Strict rules so Claude never terminates its own session, subshells, or the edito
 - Never run anything against a live account API. Develop against mocks, recorded dummy fixtures, or paper/sandbox endpoints only, and only when the user has set that up.
 - Account data never enters git: no real account number, account hash (even partially), balance, position size, or email address in any file, test, doc, commit message, log, or screenshot. Tests use obviously fake dummy data.
 - Keep `.env`, `data/`, token files, and exports in `.gitignore`; only `.env.example` with placeholder values is committed.
+- `.gitignore` (and any other ignore file, such as `.git/info/exclude`) is changed only by the user. Never add, remove or edit an ignore rule, and never `git add -f` an ignored file. If a change seems to need one, say which rule and why, and let the user make the edit.
 - Run `scripts/privacy_guard.py` (and the git hooks in `.githooks/`) before committing. Never bypass hooks with `--no-verify`.
 - Redact secrets, tokens, account identifiers, and auth headers from logs, error messages, and tracebacks. Never log full request/response bodies from broker APIs.
 - Don't paste real broker responses into chats, issues, docs, or fixtures; sanitize or synthesize them first.
