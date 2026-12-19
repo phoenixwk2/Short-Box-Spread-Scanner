@@ -3,8 +3,9 @@
 
 Two kinds of rules:
 - private: values on the owner's private list (local/privacy-guard.txt, git-ignored). The list holds only
-  SHA-256 digests, never the values: account numbers, masked forms (****NNNN), email addresses, balances.
-  Add one with `privacy_guard.py --add` (asks for the value without echoing it).
+  SHA-256 digests, never the values: account numbers, masked forms (****NNNN), email addresses, balances, and names
+  (one to three words, matched as whole words whatever joins them: "Jane Smith", jane_smith, JaneSmith).
+  Add one with `privacy_guard.py --add`, take one off with `--remove` (both ask for the value without echoing it).
 - shape: things that look like account data whatever the value (an accountNumber that is not a known dummy,
   a Schwab account hash, an email address that is not a noreply one, an image nobody has looked at).
 
@@ -59,8 +60,8 @@ class Finding:
 
 
 def digest(value: str) -> str:
-    """The form kept on the private list: lower case, commas removed, SHA-256."""
-    return hashlib.sha256(value.strip().lower().replace(",", "").encode()).hexdigest()
+    """The form kept on the private list: lower case, commas removed, runs of spaces made one (a full name), SHA-256."""
+    return hashlib.sha256(" ".join(value.lower().replace(",", "").split()).encode()).hexdigest()
 
 
 def load_secrets(path: Path = SECRETS_FILE) -> set[str]:
@@ -89,7 +90,26 @@ def _email_ok(addr: str) -> bool:
     return domain.endswith((".example", ".test", ".invalid", ".localhost"))
 
 
+LETTERS = re.compile(r"[^\W\d_]+")                      # a run of letters (any script)
+CAMEL = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+NAME_WORDS = 3                                         # a listed name of up to three words is matched as one entry
+
+
+def _words(line: str) -> list[str]:
+    """The line's words in order: runs of letters, split again at camel-case humps (QuillonTheme: Quillon, Theme), so
+    a name matches however code joins it (spaces, underscores, dots, hyphens, camel case); never part of a word."""
+    out: list[str] = []
+    for m in LETTERS.finditer(line):
+        run = m.group(0)
+        out += CAMEL.findall(run) if run.isascii() else [run]
+    return out
+
+
 def _private_tokens(line: str):
+    words = _words(line)
+    for n in range(1, NAME_WORDS + 1):                 # names: each word, and each 2 / 3 neighbouring words
+        for i in range(len(words) - n + 1):
+            yield " ".join(words[i:i + n])
     for m in NUM.finditer(line):
         yield m.group(0).rstrip(",")
     for m in RUN.finditer(line):
@@ -244,6 +264,32 @@ def add_values() -> int:
     return 0
 
 
+def remove_value(path: Path, value: str) -> int:
+    """Delete the lines holding this value's digest; comments and other entries stay. Returns how many went."""
+    try:
+        lines = path.read_text().splitlines()
+    except FileNotFoundError:
+        return 0
+    d = digest(value)
+    keep = [l for l in lines if l.strip().lower() != d]
+    if len(keep) != len(lines):
+        path.write_text("".join(l + "\n" for l in keep))
+    return len(lines) - len(keep)
+
+
+def remove_values() -> int:
+    removed = 0
+    while True:
+        value = getpass.getpass("Private value to remove (input hidden, blank to finish): ").strip()
+        if not value:
+            break
+        n = remove_value(SECRETS_FILE, value)
+        print("removed" if n else "not on the list (nothing changed)")
+        removed += n
+    print(f"removed {removed} digest(s) from {SECRETS_FILE.relative_to(ROOT)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group(required=True)
@@ -253,10 +299,13 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--range", metavar="A..B", help="commits in a git range")
     mode.add_argument("--tree", action="store_true", help="every tracked file as it is now")
     mode.add_argument("--add", action="store_true", help="add values to the private list (hidden input)")
+    mode.add_argument("--remove", action="store_true", help="remove values from the private list (hidden input)")
     ap.add_argument("--no-private", action="store_true", help="shape rules only (CI has no private list)")
     a = ap.parse_args(argv)
     if a.add:
         return add_values()
+    if a.remove:
+        return remove_values()
     secrets = set() if a.no_private else load_secrets()
     if not a.no_private and not secrets:
         print(f"privacy guard: WARNING {SECRETS_FILE.relative_to(ROOT)} is missing or empty; "
