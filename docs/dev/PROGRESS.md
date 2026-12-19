@@ -80,7 +80,7 @@ Follow-up (same phase): independent benchmark source
   (`bmGen` now discards superseded loads). Checked six combinations in the browser, including a fast switch and a
   triple flip-flop. The MCP branches were exercised with a fake connector, not live claude.ai.
 
-Unverified (no live FRED call was made by the assistant)
+Unverified by the assistant (no live FRED call was made by it; the owner's first live run on 2026-12-19 connected and updated, so the response shape worked, but values were not compared)
 - FRED response shape (`observations[].date/value`, `.` for missing) is from FRED's documentation, not a live check.
 
 ## Phase 4: IBKR provider (code done, never run against IBKR)
@@ -135,21 +135,24 @@ Open questions
 - Remaining: optional backend-served page; weekly CI schedule not yet observed.
 
 ## Live-connection status (read this before trusting any live data)
-Schwab has been run live once. Nothing else below has been tested against the real service; apart from Schwab only the
-`demo` source has run end to end.
+Schwab and the FRED API have been run live once each (owner, 2026-12-19). Nothing else below has been tested against the
+real service; apart from those two only the `demo` source has run end to end.
 
 | Path | Tested with | Not yet tested |
 |---|---|---|
-| Schwab quotes and chains | fakes and invented payloads, **then a live pull by the owner on 2026-12-19 that returned data** | details of that run are not recorded yet; still to confirm: `strikeCount` meaning, `$SPX` field, AM/PM from option root, the request budget shown on the page, the 7-day token renewal |
+| Schwab quotes and chains | fakes and invented payloads, **then a live pull by the owner on 2026-12-19 (market closed) that returned 10 pairs with rates that looked right** | still to confirm: `strikeCount` meaning, `$SPX` field, AM/PM from option root, the request budget shown on the page, a rate cross-check against another source, behaviour with the market open, the 7-day token renewal |
 | IBKR via TWS/Gateway | fakes (including a fake `IB` object for connect and read-only flags) | any real connection; option parameters, contract qualification, snapshots at ~90 contracts, delayed data, reconnect |
-| FRED API through the backend | mocked HTTP | any real call; response shape is from documentation |
+| FRED API through the backend | mocked HTTP, **then a live run by the owner on 2026-12-19: connected and updated** | comparison of values and dates against fred.stlouisfed.org (not recorded) |
 | FRED MCP and Robinhood in claude.ai | a fake connector | the real connectors, and whether the artifact sandbox blocks `127.0.0.1` |
 
 Closing this table is Phase 5 in [ROADMAP.md](../../ROADMAP.md) and needs the owner (accounts, subscriptions).
 
 Owner-run results log (no account data, tokens or real responses here)
-- 2026-12-19, Schwab: ran the backend with Schwab as the provider and pulled data successfully. Reported by the owner;
-  no further detail recorded yet. No fixes were needed as far as reported.
+- 2026-12-19, Schwab: ran the backend with Schwab as the provider and scanned. 10 pairs came back and the rates looked
+  accurate to the owner (a judgement from experience, not a recorded cross-check). Quotes were marked Wide and Stale
+  because the market was closed (a Saturday): the Phase 7 data-trust flags behaved as designed on real quotes. No fixes
+  were needed as far as reported.
+- 2026-12-19, FRED API through the backend: connected and updated successfully. Values not recorded or compared.
 
 ## Phase 7: backend-served page and scanner quality (done)
 Commits: `0d63fce` (served page, budget fields), then the data-trust / costs / CSV / auto-refresh commit.

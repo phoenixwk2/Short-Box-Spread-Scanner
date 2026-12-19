@@ -11,11 +11,12 @@ Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS
 - 123 Python tests and 22 page (Node) tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
 - Repo is public (MIT). Secret scanning, push protection, private vulnerability reporting, Dependabot alerts and
   security updates are on.
-- **Schwab has been run live once (owner, 2026-12-19): data pulled successfully.** The details (which expiries, row
-  counts, what looked wrong) are not recorded yet, so the specific Schwab items in Phase 5 stay open until they are.
-- **IBKR, FRED and the claude.ai connector paths are still untested against the real services.** IBKR, FRED and the
-  connectors were only exercised with fakes. Everything marked "unverified" in PROGRESS.md for those is an assumption
-  from documentation. Phase 5 below is where that gets settled; until then treat those data paths as experimental.
+- **Schwab and the FRED API have been run live (owner, 2026-12-19, market closed).** Schwab returned 10 pairs whose
+  rates looked right to the owner; quotes were flagged Wide and Stale because the market was closed. FRED benchmarks
+  loaded and updated. These are hand checks: the Schwab-specific items in Phase 5 (below) are still open.
+- **IBKR and the claude.ai connector paths are still untested against the real services.** They were only exercised
+  with fakes. Everything marked "unverified" in PROGRESS.md for those is an assumption from documentation. Phase 5
+  below is where that gets settled; until then treat those data paths as experimental.
 
 ## Ground rules for every phase
 Read-only forever: no order, account, position or transfer code. Tests use fakes; nothing runs against a live
@@ -30,10 +31,12 @@ Nothing here is automated by the assistant.
    Run `python -m backend`, call `/api/health` then `/api/snapshot?...` for one expiry. Report: errors, row counts,
    data-type warning, timing. Then verify the IBKR items in PROGRESS.md (SPX plus SPXW parameters, settlement
    mapping, ~90-contract snapshots, delayed data, reconnect after Gateway's daily re-login).
-2. **Schwab**: first live pull succeeded (owner, 2026-12-19). Still to record and verify with a narrow window (one
-   expiry): `strikeCount` semantics, the `$SPX` level, SPX/SPXW inferred settlement, the request budget the page
-   reports, and a token expiry and re-login cycle (the refresh token lasts 7 days).
-3. **FRED**: set `FRED_API_KEY`, call `/api/benchmarks`, compare with fred.stlouisfed.org.
+2. **Schwab**: first live pull succeeded (owner, 2026-12-19, market closed: 10 pairs, rates looked right, Wide and
+   Stale flags shown). Still to verify, ideally with the market open: `strikeCount` semantics, the `$SPX` level,
+   SPX/SPXW inferred settlement, the request budget the page reports, a side-by-side rate check against another
+   source, that Wide and Stale clear when quotes are live, and a token expiry and re-login cycle (7-day token).
+3. **FRED**: first live run succeeded (owner, 2026-12-19: connected and updated). Still to do: compare the values
+   with fred.stlouisfed.org and note the observation dates shown.
 4. **claude.ai artifact**: confirm whether the sandbox blocks `127.0.0.1` (decides whether local mode is for
    locally served pages only), and exercise the FRED MCP path live.
 5. Cross-check: for the same expiry and strikes, compare Schwab, IBKR and Robinhood quotes side by side.
