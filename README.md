@@ -68,11 +68,12 @@ What does leave your machine, so you know exactly:
 </p>
 
 ## Project status
-The scanner math, the page and the demo source are tested end to end. The **live connections have not yet been tested
-against the real services**: Schwab, Interactive Brokers, FRED and the claude.ai connectors were developed against
-fakes and the services' documentation only, so expect rough edges on first contact. The tracking table is in
-[docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) and the plan to close it is in [ROADMAP.md](ROADMAP.md). Reports from real
-runs are welcome (never paste real account data or tokens).
+The scanner math, the page and the demo source are tested end to end. **Schwab has been run live once** (the owner
+pulled data successfully on 2026-12-19); the details of that run are still being recorded and checked. The **Interactive
+Brokers, FRED and claude.ai connector connections have not yet been tested against the real services**: they were
+developed against fakes and the services' documentation only, so expect rough edges on first contact. The tracking
+table is in [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) and the plan to close it is in [ROADMAP.md](ROADMAP.md).
+Reports from real runs are welcome (never paste real account data or tokens).
 
 ## Get started
 
@@ -87,39 +88,149 @@ Pick one way to feed the page data:
 
 A, B and C use the local backend. Do the setup below once, then follow your option.
 
-### 1. Set up (once)
-Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/), then:
+### Which commands do I use?
+Every command in this guide is shown three ways. Use the block for the terminal you have open:
 
+| Your terminal | Label used below | The project's Python is |
+|---|---|---|
+| Windows PowerShell (or Windows Terminal) | **Windows (PowerShell)** | `.venv\Scripts\python` |
+| Git Bash on Windows (installed with [Git for Windows](https://git-scm.com/)) | **Windows (Git Bash)** | `.venv/Scripts/python` |
+| macOS Terminal, or Linux | **macOS / Linux** | `.venv/bin/python` |
+
+Only the commands differ; the web page, the settings and everything in your browser are identical. Commands marked
+**Same on every system** can be pasted anywhere. Run every command from the project folder (the one that contains
+`index.html`).
+
+### 1. Set up (once)
+
+**1a. Install the tools.** You need [Python 3.11 or newer](https://www.python.org/downloads/) and
+[Git](https://git-scm.com/). On Windows, tick **Add python.exe to PATH** in the Python installer. On macOS you can use
+the python.org installer or `brew install python git`. Check what you have:
+
+**Windows (PowerShell)**
+```powershell
+python --version
+git --version
+```
+**Windows (Git Bash)**
+```bash
+python --version
+git --version
+```
+**macOS / Linux**
+```bash
+python3 --version
+git --version
+```
+Python must say 3.11 or higher.
+
+**1b. Download the project and create its private Python environment** (a `.venv` folder inside the project):
+
+**Windows (PowerShell)**
 ```powershell
 git clone https://github.com/phoenixwk2/Short-Box-Spread-Scanner.git
 cd Short-Box-Spread-Scanner
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
+```
+**Windows (Git Bash)**
+```bash
+git clone https://github.com/phoenixwk2/Short-Box-Spread-Scanner.git
+cd Short-Box-Spread-Scanner
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+```
+**macOS / Linux**
+```bash
+git clone https://github.com/phoenixwk2/Short-Box-Spread-Scanner.git
+cd Short-Box-Spread-Scanner
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+```
+
+**1c. Check the install** (dummy data only, no network calls). The output should end with "passed":
+
+**Windows (PowerShell)**
+```powershell
 .venv\Scripts\python -m pytest
 ```
-`pytest` should end with "passed". It uses dummy data only and makes no network calls. The page has its own tests too,
-if you have [Node](https://nodejs.org/) 20 or newer (nothing to install; no packages): `node --test tests/js/page.test.mjs`. On macOS or Linux use
-`.venv/bin/python` in place of `.venv\Scripts\python`.
+**Windows (Git Bash)**
+```bash
+.venv/Scripts/python -m pytest
+```
+**macOS / Linux**
+```bash
+.venv/bin/python -m pytest
+```
 
-Optional but recommended if you plan to commit changes: turn on the privacy hook with
-`git config core.hooksPath .githooks` (see [Privacy guard](#privacy-guard)).
+The page has its own tests too. They need [Node](https://nodejs.org/) 20 or newer (nothing else to install; no
+packages). **Same on every system:**
+```
+node --test tests/js/page.test.mjs
+```
+
+**1d. Optional, if you plan to commit changes:** turn on the privacy hook (see [Privacy guard](#privacy-guard)).
+**Same on every system:**
+```
+git config core.hooksPath .githooks
+```
 
 ### 2. Run it
-One command starts the backend, and the backend serves the page too (choose one):
+One command starts the backend, and the backend serves the page too. Start the **demo** (option A), or the real
+provider named by `SBS_PROVIDER` in your `.env` (options B and C):
+
+**Windows (PowerShell)**
 ```powershell
 .venv\Scripts\python -m backend --demo      # option A: synthetic quotes and rates
 .venv\Scripts\python -m backend             # options B and C: uses SBS_PROVIDER from .env
 ```
-Open **http://127.0.0.1:8780/**. The page starts on the **Local backend** source; press **Refresh from local
-backend**. Stop with `Ctrl+C`. The page may only talk to this computer (a Content-Security-Policy enforces it), and the
-backend serves that one file and nothing else from the project folder.
+**Windows (Git Bash)**
+```bash
+.venv/Scripts/python -m backend --demo      # option A: synthetic quotes and rates
+.venv/Scripts/python -m backend             # options B and C: uses SBS_PROVIDER from .env
+```
+**macOS / Linux**
+```bash
+.venv/bin/python -m backend --demo          # option A: synthetic quotes and rates
+.venv/bin/python -m backend                 # options B and C: uses SBS_PROVIDER from .env
+```
+Open **http://127.0.0.1:8780/** in your browser (same on every system). The page starts on the **Local backend**
+source; press **Refresh from local backend**. Stop the backend with `Ctrl+C` in its terminal window (same on every
+system; on macOS this is the Control key, not Command). The page may only talk to this computer (a
+Content-Security-Policy enforces it), and the backend serves that one file and nothing else from the project folder.
 
-If you would rather serve the page yourself (for example while editing `index.html`), run
-`python -m http.server 8080 --bind 127.0.0.1` in a second terminal and open **http://localhost:8080**; then set
-**Data source** to *Local backend* yourself.
+If you would rather serve the page yourself (for example while editing `index.html`), run this in a **second**
+terminal, open **http://localhost:8080**, and then set **Data source** to *Local backend* yourself:
 
-If the page says it cannot reach the backend: check that the backend terminal is still running and that nothing else
-uses port 8780 (or 8080 if you serve the page separately).
+**Windows (PowerShell)**
+```powershell
+.venv\Scripts\python -m http.server 8080 --bind 127.0.0.1
+```
+**Windows (Git Bash)**
+```bash
+.venv/Scripts/python -m http.server 8080 --bind 127.0.0.1
+```
+**macOS / Linux**
+```bash
+.venv/bin/python -m http.server 8080 --bind 127.0.0.1
+```
+
+**If the page says it cannot reach the backend:** check that the backend terminal is still running and that nothing
+else uses port 8780 (or 8080 if you serve the page separately). To see what is using a port (here 8780):
+
+**Windows (PowerShell)**
+```powershell
+Get-NetTCPConnection -LocalPort 8780 -State Listen
+```
+**Windows (Git Bash)**
+```bash
+netstat -ano | grep ":8780"
+```
+**macOS / Linux**
+```bash
+lsof -i :8780
+```
+Close the program that owns it (or change `SBS_PORT` in `.env`) and start the backend again.
 
 ### Option A: demo (no broker)
 Step 2 with `--demo` is all you need. Quotes and rates are invented and labelled "Demo (synthetic data)" on the page.
@@ -128,40 +239,80 @@ Use it to learn the controls and to check the install.
 ### Option B: Schwab
 1. In the [Schwab developer portal](https://developer.schwab.com/) create an app with the **market data** product only.
    This project never needs, and you should never enable, trading permissions.
-2. Copy the settings template and edit it:
+2. Copy the settings template, then open the copy in a text editor:
+
+   **Windows (PowerShell)**
    ```powershell
    Copy-Item .env.example .env
+   notepad .env
    ```
-   In `.env` set `SBS_PROVIDER=schwab`, `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`. The file is git-ignored.
+   **Windows (Git Bash)**
+   ```bash
+   cp .env.example .env
+   notepad .env
+   ```
+   **macOS / Linux**
+   ```bash
+   cp .env.example .env
+   open -e .env        # macOS TextEdit; on Linux use: nano .env
+   ```
+   In `.env` set `SBS_PROVIDER=schwab`, `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`, then save. The file is git-ignored
+   and stays on your computer.
 3. Sign in. You run this yourself, in a terminal; it opens your browser for Schwab's own login page:
+
+   **Windows (PowerShell)**
    ```powershell
    .venv\Scripts\python -m backend.auth.schwab_login
    ```
+   **Windows (Git Bash)**
+   ```bash
+   .venv/Scripts/python -m backend.auth.schwab_login
+   ```
+   **macOS / Linux**
+   ```bash
+   .venv/bin/python -m backend.auth.schwab_login
+   ```
    Schwab's refresh token lasts 7 days, so repeat this about weekly. The backend never opens a browser on its own; when
    the login is close to expiring it stops and tells you to sign in again.
-4. Start the backend (step 2). Tokens are stored in `~/.schwabdev/tokens.db`, outside the repo.
+4. Start the backend (step 2, the command without `--demo`). Tokens are stored in a file outside the repo:
+   `C:\Users\<you>\.schwabdev\tokens.db` on Windows (also shown as `~/.schwabdev/tokens.db` in Git Bash), and
+   `~/.schwabdev/tokens.db` on macOS and Linux.
 
 ### Option C: Interactive Brokers
 1. Run **TWS or IB Gateway** on the same computer and log in. Use a **paper** account while you are trying it out.
 2. In *Global Configuration -> API -> Settings*: tick **Enable ActiveX and Socket Clients**, note the socket port, and
-   **leave "Read-Only API" ticked**.
+   **leave "Read-Only API" ticked**. (This is inside IBKR's own program, so it is the same on every system.)
 3. Market data: real-time SPX options need IBKR's OPRA and CBOE index subscriptions. Without them quotes can come back
    delayed (the page shows a warning) or empty.
-4. Copy the settings template and edit it:
+4. Copy the settings template, then open the copy in a text editor:
+
+   **Windows (PowerShell)**
    ```powershell
    Copy-Item .env.example .env
+   notepad .env
+   ```
+   **Windows (Git Bash)**
+   ```bash
+   cp .env.example .env
+   notepad .env
+   ```
+   **macOS / Linux**
+   ```bash
+   cp .env.example .env
+   open -e .env        # macOS TextEdit; on Linux use: nano .env
    ```
    In `.env` set `SBS_PROVIDER=ibkr` and `IBKR_PORT` to match step 2: Gateway paper `4002` (default), Gateway live
    `4001`, TWS paper `7497`, TWS live `7496`. There are no keys or account numbers to enter, and the host must stay
-   `127.0.0.1`.
-5. Start the backend (step 2).
+   `127.0.0.1`. If you already made `.env` for another option, just edit it; do not copy over it.
+5. Start the backend (step 2, the command without `--demo`).
 
 Open interest is not available from IBKR snapshots, so that column is blank. The IBKR connection has been tested with
 simulated data only so far; see [ROADMAP.md](ROADMAP.md) for what is still being verified against a real session.
 
 ### Option D: inside claude.ai
-Open `index.html` in **claude.ai or the Claude app** (for example as an artifact) with these connectors enabled, leave
-**Data source** on *claude.ai connectors*, and press **Refresh from Robinhood**:
+No terminal commands are needed, so this is the same on every system. Open `index.html` in **claude.ai or the Claude
+app** (for example as an artifact) with these connectors enabled, leave **Data source** on *claude.ai connectors*, and
+press **Refresh from Robinhood**:
 
 | Connector | Used for |
 |---|---|
@@ -174,7 +325,9 @@ Opened as a plain local file the page renders but cannot fetch data.
 They have their own **Benchmark source** setting, separate from the data source. *Same as data source* is the default.
 - **FRED MCP**: through claude.ai, nothing to set up.
 - **FRED API via backend**: get a free key at [fred.stlouisfed.org](https://fred.stlouisfed.org/) (My Account -> API Keys),
-  put it in `.env` as `FRED_API_KEY`, and restart the backend. `--demo` serves invented rates instead.
+  open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on macOS, `nano .env` on Linux), add the key as
+  `FRED_API_KEY=...`, save, then stop the backend (`Ctrl+C`) and start it again (step 2). `--demo` serves invented rates
+  instead.
 - Or type a **SOFR override** and skip benchmarks entirely.
 
 Any mix works, for example Schwab quotes with the FRED MCP, or Robinhood quotes with the FRED API.
@@ -222,14 +375,28 @@ SECURITY.md         secrets, data handling and the local API threat model
 
 ## Privacy guard
 A git hook scans every commit and push for account data (account numbers, emails, balances, unreviewed images). After
-cloning, enable it once:
+cloning, enable it once.
 
-```powershell
+First point git at the hooks (**same on every system**):
+```
 git config core.hooksPath .githooks
-python scripts/privacy_guard.py --add
+```
+Then add your private values, which are asked for with hidden input:
+
+**Windows (PowerShell)**
+```powershell
+.venv\Scripts\python scripts\privacy_guard.py --add
+```
+**Windows (Git Bash)**
+```bash
+.venv/Scripts/python scripts/privacy_guard.py --add
+```
+**macOS / Linux**
+```bash
+.venv/bin/python scripts/privacy_guard.py --add
 ```
 
-`--add` asks for each private value with hidden input and stores only its SHA-256 digest in `local/privacy-guard.txt`,
+`--add` stores only the SHA-256 digest of each value in `local/privacy-guard.txt`,
 which is git-ignored and stays on your machine. CI runs the shape rules only, since it has no private list. Never
 bypass the hooks with `--no-verify`.
 

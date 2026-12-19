@@ -18,7 +18,7 @@ Deviations from the plan
 - Dropped from ThinkDesk: the order client, streamer, `linked_accounts`, and the partial app-key printout.
 - Token DB defaults to `~/.schwabdev/tokens.db` (same as ThinkDesk, outside the repo), so an existing sign-in is reused.
 
-Unverified against live Schwab (no live calls allowed; check on the first run by the user)
+Unverified against live Schwab (no live calls by the assistant; the owner's first run on 2026-12-19 pulled data, details not recorded, so treat these as still open)
 - `option_chains(strikeCount=N)` returns N strikes above and below the money (the provider assumes this).
 - SPX vs SPXW settlement is inferred from the option root (SPX = AM, SPXW = PM), not from a Schwab field.
 - `quotes(["$SPX"])` carries `quote.lastPrice` for the index.
@@ -135,16 +135,21 @@ Open questions
 - Remaining: optional backend-served page; weekly CI schedule not yet observed.
 
 ## Live-connection status (read this before trusting any live data)
-Nothing below has been tested against the real service. Only the `demo` source has run end to end.
+Schwab has been run live once. Nothing else below has been tested against the real service; apart from Schwab only the
+`demo` source has run end to end.
 
 | Path | Tested with | Not yet tested |
 |---|---|---|
-| Schwab quotes and chains | fakes and invented payloads | any real call; `strikeCount` meaning, `$SPX` field, AM/PM from option root |
+| Schwab quotes and chains | fakes and invented payloads, **then a live pull by the owner on 2026-12-19 that returned data** | details of that run are not recorded yet; still to confirm: `strikeCount` meaning, `$SPX` field, AM/PM from option root, the request budget shown on the page, the 7-day token renewal |
 | IBKR via TWS/Gateway | fakes (including a fake `IB` object for connect and read-only flags) | any real connection; option parameters, contract qualification, snapshots at ~90 contracts, delayed data, reconnect |
 | FRED API through the backend | mocked HTTP | any real call; response shape is from documentation |
 | FRED MCP and Robinhood in claude.ai | a fake connector | the real connectors, and whether the artifact sandbox blocks `127.0.0.1` |
 
 Closing this table is Phase 5 in [ROADMAP.md](../../ROADMAP.md) and needs the owner (accounts, subscriptions).
+
+Owner-run results log (no account data, tokens or real responses here)
+- 2026-12-19, Schwab: ran the backend with Schwab as the provider and pulled data successfully. Reported by the owner;
+  no further detail recorded yet. No fixes were needed as far as reported.
 
 ## Phase 7: backend-served page and scanner quality (done)
 Commits: `0d63fce` (served page, budget fields), then the data-trust / costs / CSV / auto-refresh commit.
