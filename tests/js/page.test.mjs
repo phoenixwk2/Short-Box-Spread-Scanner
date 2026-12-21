@@ -234,3 +234,15 @@ test("index.html has no third-party URLs and no inline font links", () => {
   for (const u of urls) assert.ok(["http://127.0.0.1", "http://localhost", "http://"].includes(u), u);
   assert.ok(!/<link[^>]+stylesheet/i.test(PAGE_HTML));
 });
+
+test("the card says where its SOFR came from: override (even 0) or the loaded benchmark", () => {
+  const { page, el } = loadPage();
+  Object.assign(page.prefs, { source: "local", strikes: "", widths: "100", dteMin: 30, dteMax: 400, range: 500, sofrBand: "", sofrAdj: false });
+  page.snap = page.backendToSnap(backendBody());
+  page.bm = { rows: [{ id: "SOFR", label: "SOFR (overnight)", date: "2026-12-31", value: 4.3 }], fetchedAt: FIXED_NOW, source: "FRED" };
+  const card = () => { page.render(); return String(el("#list").innerHTML); };
+  page.prefs.sofrOverride = "";
+  assert.match(card(), /SOFR used<\/span><strong>4\.30% \(FRED, Dec 31\)/);
+  page.prefs.sofrOverride = "0";
+  assert.match(card(), /SOFR used<\/span><strong>0\.00% \(your override\)/);
+});

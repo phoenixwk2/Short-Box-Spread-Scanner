@@ -714,8 +714,9 @@ function spreadText(diff) {
 }
 function sofrFacts(r) {
   if (r.sofr === null) return "<div><span>Spread to SOFR</span><strong>n/a</strong></div><div><span>SOFR used</span><strong>Not loaded</strong></div>";
+  const s = sofrNow(), from = s.src === "override" ? "your override" : s.src + ", " + fmtDay(s.date);
   return "<div><span>Spread to SOFR</span><strong>" + spreadText(r.rt - r.sofr) + "</strong></div>" +
-    "<div><span>SOFR used</span><strong>" + (r.sofr * 100).toFixed(2) + "%</strong></div>";
+    "<div><span>SOFR used</span><strong>" + (r.sofr * 100).toFixed(2) + "% (" + esc(from) + ")</strong></div>";
 }
 function renderBm() {
   const body = $("#bmBody");
