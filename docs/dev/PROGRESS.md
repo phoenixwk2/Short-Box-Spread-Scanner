@@ -197,3 +197,13 @@ Open
 
 ## Next
 - Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.
+
+## SOFR source on the spread card (done)
+Commit: `47a9d4f`.
+
+- "SOFR used" on each card now says where the number came from: "your override", or the source and rate date.
+  Cause of the report: a saved override of 0 takes priority over FRED, which only the benchmarks panel said.
+- Tests: 23 page tests and 258 Python tests pass; checked in the browser with invented data.
+
+Open
+- Should an override of 0 be ignored like a blank field? Unchanged for now.
