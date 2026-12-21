@@ -49,6 +49,7 @@ What does leave your machine, so you know exactly:
 ## What it does
 - SPX (AM-settled) and SPXW (PM-settled) chains, or both
 - Filters: days to expiration, strike range, strike multiples, spread widths, specific strikes, minimum leg size
+  (a refresh raises the strike range to the largest spread width if it is smaller)
 - Pricing: slippage off mid, optional round-down to tick, annual or simple rate basis
 - Benchmarks: SOFR, 3m / 6m T-bill and 1y Treasury from FRED, with SOFR override, act/360 to act/365 adjustment and an
   optional "within ± X% of SOFR" band

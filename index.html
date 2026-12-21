@@ -510,6 +510,18 @@ function readDataParams() {
     widths: parseNums(prefs.widths), strikes: parseNums(prefs.strikes) };
 }
 
+/* "Strikes within" is raised to the largest spread width, so a width can't be too wide to match. Specific strikes
+   replace both settings, so they are left alone. To block the refresh instead, replace everything after the guard
+   with a `throw new Error(...)`: both callers run this inside their try, which shows the message. */
+function fitRange(params) {
+  const need = params.strikes.length ? 0 : Math.max(0, ...params.widths);
+  const had = Number(params.range);
+  if (!(need > had)) return "";
+  params.range = prefs.range = need;
+  savePrefs(); syncInputs();
+  return " Strikes within was raised from " + had + " to " + need + " to fit your spread width.";
+}
+
 async function refresh() {
   if (prefs.source === "local") return refreshLocal();
   if (running || oneBusy) return;
@@ -521,6 +533,7 @@ async function refresh() {
   const warnings = [];
   try {
     if (!params.strikes.length && !params.widths.length) throw new Error("Enter at least one spread width or a list of specific strikes.");
+    const raised = fitRange(params);
     setStatus("Reading the SPX level...");
     const spot = await getSpot();
     setStatus("Reading expirations...");
@@ -584,7 +597,7 @@ async function refresh() {
     snap = { datasets, spot, refreshedAt: Date.now(), newest, params, source: "Robinhood" };
     saveSnap();
     const w = warnings.length ? " Skipped: " + warnings.join("; ") + "." : "";
-    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + ". " + datasets.length + " expiration" + (datasets.length === 1 ? "" : "s") + " loaded." + w, warnings.length ? "" : "ok");
+    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + ". " + datasets.length + " expiration" + (datasets.length === 1 ? "" : "s") + " loaded." + raised + w, warnings.length ? "" : "ok");
   } catch (e) {
     setStatus(explain(e), e && e.code === "cancelled" ? "" : "err");
   } finally {
@@ -815,6 +828,7 @@ async function refreshLocal() {
   loadBenchmarks(false);
   try {
     if (!params.strikes.length && !params.widths.length) throw new Error("Enter at least one spread width or a list of specific strikes.");
+    const raised = fitRange(params);
     setStatus("Asking the local backend...");
     const d = await localGet("/api/snapshot", { chain: params.chain, dteMin: params.dteMin, dteMax: params.dteMax,
       range: params.range, mult: params.mult, strikes: params.strikes.join(",") });
@@ -824,7 +838,7 @@ async function refreshLocal() {
     lastBudget = d.limit_per_min ? { used: Number(d.requests) || 0, limit: Number(d.limit_per_min) } : null;
     const n = snap.datasets.length;
     const w = (d.warnings || []).length ? " Notes: " + d.warnings.join("; ").replace(/\.$/, "") + "." : "";
-    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + " from " + snap.source + ". " + n + " expiration" + (n === 1 ? "" : "s") + " loaded." + w + budgetNote(),
+    setStatus("Refreshed " + fmtTime(snap.refreshedAt) + " from " + snap.source + ". " + n + " expiration" + (n === 1 ? "" : "s") + " loaded." + raised + w + budgetNote(),
       (d.warnings || []).length ? "" : "ok");
   } catch (e) {
     let msg = explainLocal(e);

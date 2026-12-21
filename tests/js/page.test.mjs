@@ -252,3 +252,21 @@ test("the SOFR override starts blank even if one was saved; other settings are k
   assert.equal(page.prefs.sofrOverride, "");
   assert.equal(page.prefs.sofrBand, "1");
 });
+
+test("Strikes within is raised to the largest width on refresh, except with specific strikes", async () => {
+  const urls = [];
+  const fetchImpl = async (u) => { urls.push(String(u)); return { ok: true, status: 200, json: async () => backendBody() }; };
+  const { page, el } = loadPage({ served: true, fetchImpl });
+  const scan = async (settings) => {
+    Object.assign(page.prefs, settings);
+    urls.length = 0;
+    await page.refreshLocal();
+    return { sent: new URL(urls.find((u) => u.includes("/api/snapshot"))).searchParams.get("range"), status: el("#status").textContent };
+  };
+  let r = await scan({ range: 25, widths: "50, 125", strikes: "" });
+  assert.equal(r.sent, "125"); assert.equal(page.prefs.range, 125); assert.match(r.status, /raised from 25 to 125/);
+  r = await scan({ range: 150, widths: "125", strikes: "" });
+  assert.equal(r.sent, "150"); assert.doesNotMatch(r.status, /raised/);
+  r = await scan({ range: 25, widths: "125", strikes: "7500, 7600" });
+  assert.equal(r.sent, "25"); assert.equal(page.prefs.range, 25); assert.doesNotMatch(r.status, /raised/);
+});
