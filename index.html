@@ -315,6 +315,7 @@ const SERVED = !!document.querySelector('meta[name="sbs-served-by-backend"]');
 if (SERVED) { DEFAULTS.source = "local"; DEFAULTS.backendUrl = location.origin; }
 let prefs = Object.assign({}, DEFAULTS);
 try { const s = localStorage.getItem("shortBoxLivePrefs"); if (s) Object.assign(prefs, JSON.parse(s)); } catch (e) {}
+prefs.sofrOverride = "";   // an override lasts for this visit only: a forgotten one would silently replace FRED
 function savePrefs() { try { localStorage.setItem("shortBoxLivePrefs", JSON.stringify(prefs)); } catch (e) {} }
 
 let snap = null;

@@ -246,3 +246,9 @@ test("the card says where its SOFR came from: override (even 0) or the loaded be
   page.prefs.sofrOverride = "0";
   assert.match(card(), /SOFR used<\/span><strong>0\.00% \(your override\)/);
 });
+
+test("the SOFR override starts blank even if one was saved; other settings are kept", () => {
+  const { page } = loadPage({ storage: { shortBoxLivePrefs: JSON.stringify({ sofrOverride: "0", sofrBand: "1" }) } });
+  assert.equal(page.prefs.sofrOverride, "");
+  assert.equal(page.prefs.sofrBand, "1");
+});

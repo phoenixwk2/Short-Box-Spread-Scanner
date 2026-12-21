@@ -330,7 +330,7 @@ They have their own **Benchmark source** setting, separate from the data source.
   open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on macOS, `nano .env` on Linux), add the key as
   `FRED_API_KEY=...`, save, then stop the backend (`Ctrl+C`) and start it again (step 2). `--demo` serves invented rates
   instead.
-- Or type a **SOFR override** and skip benchmarks entirely.
+- Or type a **SOFR override** and skip benchmarks entirely. It starts blank on each page load.
 
 Any mix works, for example Schwab quotes with the FRED MCP, or Robinhood quotes with the FRED API.
 
