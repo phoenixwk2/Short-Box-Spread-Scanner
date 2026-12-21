@@ -8,12 +8,12 @@ Status detail and commit hashes live in [docs/dev/PROGRESS.md](docs/dev/PROGRESS
   benchmark source (FRED MCP or FRED API through the backend).
 - Backend (`python -m backend`, 127.0.0.1 only): providers `schwab`, `ibkr`, `demo`; `/api/health`, `/api/snapshot`,
   `/api/benchmarks`.
-- 123 Python tests and 22 page (Node) tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
+- 260 Python tests and 25 page (Node) tests, dummy data only. CI is green on GitHub (all five jobs, first run 2026-12-17).
 - Repo is public (MIT). Secret scanning, push protection, private vulnerability reporting, Dependabot alerts and
   security updates are on.
-- **Schwab and the FRED API have been run live (owner, 2026-12-19, market closed).** Schwab returned 10 pairs whose
-  rates looked right to the owner; quotes were flagged Wide and Stale because the market was closed. FRED benchmarks
-  loaded and updated. These are hand checks: the Schwab-specific items in Phase 5 (below) are still open.
+- **Schwab and the FRED API have been run live by the owner** (2026-12-19, market closed; 2026-12-21, market open). On
+  the second run the first-ranked result matched the Robinhood connector version exactly with the same settings, after
+  a fix to how many strikes are requested from Schwab. The remaining Schwab items in Phase 5 (below) are still open.
 - **IBKR and the claude.ai connector paths are still untested against the real services.** They were only exercised
   with fakes. Everything marked "unverified" in PROGRESS.md for those is an assumption from documentation. Phase 5
   below is where that gets settled; until then treat those data paths as experimental.
@@ -31,10 +31,10 @@ Nothing here is automated by the assistant.
    Run `python -m backend`, call `/api/health` then `/api/snapshot?...` for one expiry. Report: errors, row counts,
    data-type warning, timing. Then verify the IBKR items in PROGRESS.md (SPX plus SPXW parameters, settlement
    mapping, ~90-contract snapshots, delayed data, reconnect after Gateway's daily re-login).
-2. **Schwab**: first live pull succeeded (owner, 2026-12-19, market closed: 10 pairs, rates looked right, Wide and
-   Stale flags shown). Still to verify, ideally with the market open: `strikeCount` semantics, the `$SPX` level,
-   SPX/SPXW inferred settlement, the request budget the page reports, a side-by-side rate check against another
-   source, that Wide and Stale clear when quotes are live, and a token expiry and re-login cycle (7-day token).
+2. **Schwab**: live pulls succeeded (owner, 2026-12-19 market closed, 2026-12-21 market open; `$SPX` level and request
+   budget seen, first result matched Robinhood on 12-21). Still to verify: whether `strikeCount` is per side or in total
+   (the request now covers both), SPX/SPXW inferred settlement, a comparison across many pairs, that Stale clears with
+   live quotes, and a token expiry and re-login cycle (7-day token).
 3. **FRED**: first live run succeeded (owner, 2026-12-19: connected and updated). Still to do: compare the values
    with fred.stlouisfed.org and note the observation dates shown.
 4. **claude.ai artifact**: confirm whether the sandbox blocks `127.0.0.1` (decides whether local mode is for
@@ -98,7 +98,7 @@ Possible later addition, needing approval: `pip-audit` for known vulnerabilities
 | Providers | Fake clients; assert request counts, batching under limits, error mapping, no text echo | Every change (exists) |
 | Read-only boundary | Allowlist tests, a static scan that no backend file mentions order, account or position calls, plus **mutation checks** (widen the allowlist, remove read-only flag, confirm tests fail) | Every provider change |
 | Local API | FastAPI `TestClient`: loopback host check, exact-origin CORS, error status codes | Every change (exists) |
-| Page | Manual check against `--demo` for each source and benchmark combination; add automated JS tests once Node or a browser harness is approved | Every page change |
+| Page | `node --test tests/js/page.test.mjs`, plus a manual check against `--demo` for source and benchmark combinations | Every page change |
 | Live smoke (owner-run) | The Phase 5 checklist, run on demand, never in CI | Before a release and after any broker API change |
 | Privacy | `scripts/privacy_guard.py --staged` and the git hooks | Every commit |
 
@@ -112,5 +112,4 @@ prices); one mutation check per safety property; a live finding is not "fixed" u
 - Scope creep into trading: any request for order placement, even "one click", is out of scope by design.
 
 ## Open decisions for the owner
-- Whether the page should be served by the backend.
 - Which extra providers, if any, are worth supporting.

@@ -70,9 +70,9 @@ What does leave your machine, so you know exactly:
 
 ## Project status
 The scanner math, the page and the demo source are tested end to end. **Schwab and the FRED API have each been run
-live** (the owner's first run on 2026-12-19, on a weekend with the market closed): the Schwab scan returned 10 pairs
-whose rates looked right to the owner, with Wide and Stale flags shown because quotes were not updating; FRED benchmarks
-loaded and updated. These are one-off hand checks, not yet a side-by-side comparison with another source. The
+live** by the owner: first on 2026-12-19 (market closed), then on 2026-12-21 during market hours, when the first-ranked
+Schwab result matched the Robinhood connector version of the scanner exactly once both used the same settings. That is
+one hand check of one result, not a systematic comparison. The
 **Interactive Brokers and claude.ai connector connections have not yet been tested against the real services**: they
 were developed against fakes and the services' documentation only, so expect rough edges on first contact. The tracking
 table is in [docs/dev/PROGRESS.md](docs/dev/PROGRESS.md) and the plan to close it is in [ROADMAP.md](ROADMAP.md).

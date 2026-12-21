@@ -39,7 +39,7 @@ through your own claude.ai connectors.
 ## Known limits
 - Anything else running as you on the same machine can call the local API and read quotes. It holds no account data.
 - The claude.ai sandbox may block `127.0.0.1`; the local backend is meant for a page you serve locally.
-- Live behaviour: Schwab and the FRED API have each been run once against the real service and returned data; IBKR has
+- Live behaviour: Schwab and the FRED API have been run against the real services by the owner; IBKR has
   not yet been tested live. See [ROADMAP.md](ROADMAP.md).
 
 ## Reporting a problem

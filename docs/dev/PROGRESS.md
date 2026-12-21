@@ -135,12 +135,12 @@ Open questions
 - Remaining: optional backend-served page; weekly CI schedule not yet observed.
 
 ## Live-connection status (read this before trusting any live data)
-Schwab and the FRED API have been run live once each (owner, 2026-12-19). Nothing else below has been tested against the
+Schwab and the FRED API have been run live by the owner (2026-12-19 and 2026-12-21). Nothing else below has been tested against the
 real service; apart from those two only the `demo` source has run end to end.
 
 | Path | Tested with | Not yet tested |
 |---|---|---|
-| Schwab quotes and chains | fakes and invented payloads, **then a live pull by the owner on 2026-12-19 (market closed) that returned 10 pairs with rates that looked right** | still to confirm: `strikeCount` meaning, `$SPX` field, AM/PM from option root, the request budget shown on the page, a rate cross-check against another source, behaviour with the market open, the 7-day token renewal |
+| Schwab quotes and chains | fakes and invented payloads, **then a live pull by the owner on 2026-12-19 (market closed) that returned 10 pairs with rates that looked right** | 2026-12-21, market open: level, request budget and first-ranked result checked. Still to confirm: whether `strikeCount` is per side or total (both covered), AM/PM from option root, a comparison across many pairs, Stale clearing, the 7-day token renewal |
 | IBKR via TWS/Gateway | fakes (including a fake `IB` object for connect and read-only flags) | any real connection; option parameters, contract qualification, snapshots at ~90 contracts, delayed data, reconnect |
 | FRED API through the backend | mocked HTTP, **then a live run by the owner on 2026-12-19: connected and updated** | comparison of values and dates against fred.stlouisfed.org (not recorded) |
 | FRED MCP and Robinhood in claude.ai | a fake connector | the real connectors, and whether the artifact sandbox blocks `127.0.0.1` |
@@ -153,6 +153,12 @@ Owner-run results log (no account data, tokens or real responses here)
   because the market was closed (a Saturday): the Phase 7 data-trust flags behaved as designed on real quotes. No fixes
   were needed as far as reported.
 - 2026-12-19, FRED API through the backend: connected and updated successfully. Values not recorded or compared.
+- 2026-12-21, Schwab and FRED, market open, compared with the Robinhood connector version of the scanner:
+  - "SOFR used" read 0.00%: a saved override of 0. Fixed (override starts blank; the card names its source).
+  - Schwab showed far fewer pairs; widening "Strikes within" brought them back. Fixed (more strikes requested, warning
+    when they fall short).
+  - Then 0 pairs: "Strikes within" was 25 with a 125 width. A setting, not a data fault; the page now raises it.
+  - With matching settings the first-ranked result matched exactly, and the owner confirmed the range fix works.
 
 ## Phase 7: backend-served page and scanner quality (done)
 Commits: `0d63fce` (served page, budget fields), then the data-trust / costs / CSV / auto-refresh commit.
@@ -195,9 +201,6 @@ Page tests (added after the owner approved Node; Node 26 was already installed, 
 Open
 - None for Phase 7 beyond tuning the flag thresholds on real data (Phase 5).
 
-## Next
-- Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.
-
 ## SOFR source on the spread card (done)
 Commit: `47a9d4f`.
 
@@ -222,3 +225,7 @@ To reverse to a blocking error instead
   Both refresh paths call it inside their `try`, so the message shows in the status line.
 - Update the README filter line and the "Strikes within is raised" test in `tests/js/page.test.mjs`.
   Reverting the commit above removes the feature altogether (no error either).
+
+## Next
+- Owner-run first connection to paper Gateway; fix what the unverified list gets wrong.
+- Retake the README screenshots when convenient: they predate the source label next to "SOFR used".
