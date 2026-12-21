@@ -105,11 +105,25 @@ def _words(line: str) -> list[str]:
     return out
 
 
-def _private_tokens(line: str):
-    words = _words(line)
+JOINED = re.compile(r"[^\W\d_]+(?:[-'\u2019][^\W\d_]+)+")   # Smith-Jones, O'Brien (a hyphen or an apostrophe inside)
+
+
+def _windows(words: list[str]):
     for n in range(1, NAME_WORDS + 1):                 # names: each word, and each 2 / 3 neighbouring words
         for i in range(len(words) - n + 1):
             yield " ".join(words[i:i + n])
+
+
+def _private_tokens(line: str):
+    words = _words(line)
+    yield from _windows(words)
+    # names with an inner capital (McDonald), a hyphen or an apostrophe are listed whole: the unsplit letter runs
+    # (and neighbours of them) match too, and so does the run joined across - or ' as written
+    runs = [m.group(0) for m in LETTERS.finditer(line)]
+    if runs != words:                                  # nothing was split (no camel case): the same windows again
+        yield from _windows(runs)
+    for m in JOINED.finditer(line):
+        yield m.group(0).replace("\u2019", "'")
     for m in NUM.finditer(line):
         yield m.group(0).rstrip(",")
     for m in RUN.finditer(line):
