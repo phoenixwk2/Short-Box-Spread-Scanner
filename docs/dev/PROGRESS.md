@@ -206,4 +206,4 @@ Commit: `47a9d4f`.
 - Tests: 23 page tests and 258 Python tests pass; checked in the browser with invented data.
 
 Open
-- Should an override of 0 be ignored like a blank field? Unchanged for now.
+- None. The override now starts blank on every page load (commit `8918121`, 24 page tests); a typed 0 still counts during that visit.
