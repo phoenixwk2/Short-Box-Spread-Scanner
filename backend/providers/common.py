@@ -16,8 +16,10 @@ def strike_window(req: SnapshotRequest, spot: float) -> tuple[float, float]:
 
 
 def strike_count(spot: float, lo: float, hi: float) -> int:
-    """Strikes per side of the money needed to cover [lo, hi]."""
-    return min(MAX_STRIKE_COUNT, math.ceil(max(abs(spot - lo), abs(hi - spot)) / STRIKE_STEP) + 1)
+    """Strikes to ask for so that [lo, hi] is covered. Twice the number needed per side of the money, because the
+    broker may count strikes in total; any extra rows are dropped by filter_chain."""
+    per_side = math.ceil(max(abs(spot - lo), abs(hi - spot)) / STRIKE_STEP) + 1
+    return min(MAX_STRIKE_COUNT, 2 * per_side)
 
 
 def pick_expiries(exps: list[tuple[str, int]], req: SnapshotRequest) -> list[tuple[str, int]]:

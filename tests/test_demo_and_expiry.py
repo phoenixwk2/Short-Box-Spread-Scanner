@@ -36,7 +36,7 @@ def test_pick_expiries_expiry_overrides_window():
 def test_window_and_count():
     assert strike_window(SnapshotRequest(strikes=(7600.0, 7500.0)), 7550.0) == (7500.0, 7600.0)
     assert strike_window(SnapshotRequest(range_pts=100), 7550.0) == (7450.0, 7650.0)
-    assert strike_count(7550.0, 7400.0, 7700.0) == 31 and strike_count(7550.0, 1.0, 20000.0) == 500
+    assert strike_count(7550.0, 7400.0, 7700.0) == 62 and strike_count(7550.0, 1.0, 20000.0) == 500
 
 
 def test_schwab_single_expiry_request():

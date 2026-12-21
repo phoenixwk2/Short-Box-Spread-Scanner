@@ -27,7 +27,7 @@ def test_snapshot_happy_path_and_calls_are_read_only():
     assert {name for name, _ in fake.calls} <= {"quotes", "option_expiration_chain", "option_chains"}
     chain_call = [kw for n, kw in fake.calls if n == "option_chains"][0]
     assert chain_call["symbol"] == "$SPX" and chain_call["fromDate"] == chain_call["toDate"] == "2027-03-19"
-    assert chain_call["strikeCount"] == 31          # ceil(150/5)+1
+    assert chain_call["strikeCount"] == 62          # 2 * (ceil(150/5)+1)
 
 
 def test_strike_range_and_multiple_filter():
@@ -130,3 +130,24 @@ def test_status_reports_login(monkeypatch):
     monkeypatch.setattr(sc, "auth_hours_left", lambda db=None: 100.0)
     s = p.status()
     assert s["ok"] is True and s["login_hours_left"] == 100.0
+
+
+def test_range_is_covered_even_if_strike_count_is_the_total():
+    """Schwab may mean strikeCount as strikes in total, not per side. Either way the window must be filled."""
+    listed = [float(k) for k in range(7000, 8105, 5)]
+
+    class TotalCount(FakeSchwab):
+        def option_chains(self, symbol, **kw):
+            near = sorted(listed, key=lambda k: abs(k - 7550.0))[:kw["strikeCount"]]
+            return FakeResponse(chain_body(strikes=tuple(sorted(near))))
+
+    snap = provider(TotalCount()).fetch_snapshot(req())
+    assert [r.strike for r in snap.chains[0].strikes] == [float(k) for k in range(7400, 7701, 25)]
+    assert snap.warnings == []
+
+
+def test_warns_when_returned_strikes_do_not_cover_the_range():
+    snap = provider(FakeSchwab()).fetch_snapshot(req())       # the fake lists only 7500 to 7600
+    assert len(snap.warnings) == 1
+    assert "2027-03-19" in snap.warnings[0] and "7500 to 7600" in snap.warnings[0]
+    assert provider(FakeSchwab()).fetch_snapshot(req(range_pts=50)).warnings == []

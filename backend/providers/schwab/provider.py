@@ -94,6 +94,8 @@ class SchwabProvider:
 
         chains: list[ExpiryChain] = []
         warnings: list[str] = []
+        short: list[str] = []                       # chains whose strikes stop inside the requested window
+        slack = max(req.multiple, 25.0)             # listings need not reach the exact edge
         for day, _dte in targets:
             try:
                 data = self._call(f"chain {day}", lambda c, day=day: c.option_chains(
@@ -105,10 +107,15 @@ class SchwabProvider:
                 warnings.append(f"{day}: {e}")
                 continue
             for ch in parse_chain(data, req.roots):
+                first, last = ch.strikes[0].strike, ch.strikes[-1].strike
+                if first > lo + slack or last < hi - slack:
+                    short.append(f"{ch.root} {day} has strikes {first:g} to {last:g} only")
                 kept = filter_chain(ch, req, lo, hi)
                 if kept:
                     chains.append(kept)
         if not chains and not warnings:
             warnings.append("No matching strikes with both a call and a put.")
+        if short:
+            warnings.append(f"Pairs may be missing (wanted {lo:.0f} to {hi:.0f}): " + ", ".join(short))
         return Snapshot(provider=self.name, spot=spot, fetched_at_ms=self._now_ms(), chains=chains, warnings=warnings,
                         requests=self._limiter.total - used0, limit_per_min=self._limiter.max)
