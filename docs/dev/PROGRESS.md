@@ -19,7 +19,7 @@ Deviations from the plan
 - Token DB defaults to `~/.schwabdev/tokens.db` (same as ThinkDesk, outside the repo), so an existing sign-in is reused.
 
 Unverified against live Schwab (no live calls by the assistant; the owner's first run on 2026-12-19 pulled data, details not recorded, so treat these as still open)
-- `option_chains(strikeCount=N)` returns N strikes above and below the money (the provider assumes this).
+- `option_chains(strikeCount=N)`: per side or in total is unconfirmed. An owner test on 2026-12-21 (a wider range found more pairs) points to total; since `d2a2a8e` the provider asks for twice the per-side number, which covers both, and warns when strikes fall short.
 - SPX vs SPXW settlement is inferred from the option root (SPX = AM, SPXW = PM), not from a Schwab field.
 - `quotes(["$SPX"])` carries `quote.lastPrice` for the index.
 - One `option_chains` call per expiry is the request budget driver (about 20 calls for a 90-130 day window).
