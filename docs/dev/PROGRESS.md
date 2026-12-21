@@ -207,3 +207,18 @@ Commit: `47a9d4f`.
 
 Open
 - None. The override now starts blank on every page load (commit `8918121`, 24 page tests); a typed 0 still counts during that visit.
+
+## Strike range follows the spread width (done)
+Commit: `b0ffafe`.
+
+Decision (owner agreed, 2026-12-21)
+- On refresh, if "Strikes within" is below the largest spread width, it is raised to that width, saved, and the status
+  line says so. Skipped when Specific strikes are set.
+- The strict minimum is half the width; the full width was chosen so that several pairs have room.
+
+To reverse to a blocking error instead
+- In `index.html`, `fitRange()`: keep the early return, replace the lines after it with
+  `throw new Error("Strikes within (" + had + ") is below your spread width (" + need + ").");`
+  Both refresh paths call it inside their `try`, so the message shows in the status line.
+- Update the README filter line and the "Strikes within is raised" test in `tests/js/page.test.mjs`.
+  Reverting the commit above removes the feature altogether (no error either).
